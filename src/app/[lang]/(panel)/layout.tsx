@@ -5,6 +5,7 @@ import { io } from "next/cache";
 import { Suspense } from "react";
 import { SELF_DRAWN_SQL } from "@/domain/auto-result";
 import { BrandMark } from "@/components/brand/logo";
+import { ActiveMobileNav, MobileNav } from "@/components/admin/mobile-nav";
 import { ActiveAdminNav, AdminNav, type NavState } from "@/components/admin/nav";
 import { ConfirmProvider } from "@/components/admin/confirm";
 import { NAV_GROUPS } from "@/components/admin/nav-items";
@@ -67,10 +68,17 @@ async function navState(): Promise<NavState | null> {
   return { allowed, badges: { finance: counts?.f ?? 0, results: counts?.r ?? 0 } };
 }
 
-async function LiveNav({ variant }: { variant: "side" | "top" }) {
+async function LiveNav() {
   const state = await navState();
-  if (!state) return <AdminNav pathname={null} state={null} variant={variant} />;
-  return <ActiveAdminNav state={state} variant={variant} />;
+  if (!state) return <AdminNav pathname={null} state={null} />;
+  return <ActiveAdminNav state={state} />;
+}
+
+// BrandMark reads on the server, so it is passed into the client drawer.
+async function LiveMobileNav() {
+  const state = await navState();
+  if (!state) return <MobileNav pathname={null} state={null} brand={<BrandMark />} />;
+  return <ActiveMobileNav state={state} brand={<BrandMark />} />;
 }
 
 /**
@@ -97,14 +105,17 @@ export default async function AdminLayout({ children }: LayoutProps<"/[lang]">) 
               <BrandMark />
               <span className="font-semibold whitespace-nowrap">{sh.title}</span>
             </Link>
-            <Suspense fallback={<AdminNav pathname={null} state={null} variant="side" />}>
-              <LiveNav variant="side" />
+            <Suspense fallback={<AdminNav pathname={null} state={null} />}>
+              <LiveNav />
             </Suspense>
             <p className="px-5 py-4 text-xs text-on-deep-2">{t.common.brand}</p>
           </aside>
           <div className="flex min-w-0 flex-col">
             <header className="sticky top-0 z-30 border-b border-line bg-surface">
               <div className="flex h-14 items-center gap-3 px-4 lg:px-8">
+                <Suspense fallback={<MobileNav pathname={null} state={null} brand={null} />}>
+                  <LiveMobileNav />
+                </Suspense>
                 <Link href="/" className="flex items-center gap-2 lg:hidden">
                   <BrandMark />
                   <span className="font-semibold">{sh.title}</span>
@@ -132,11 +143,6 @@ export default async function AdminLayout({ children }: LayoutProps<"/[lang]">) 
                 </Link>
                 <LanguageSwitcher />
                 <ProfileMenu />
-              </div>
-              <div className="lg:hidden">
-                <Suspense fallback={<AdminNav pathname={null} state={null} variant="top" />}>
-                  <LiveNav variant="top" />
-                </Suspense>
               </div>
             </header>
             <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 lg:px-8 lg:py-8">

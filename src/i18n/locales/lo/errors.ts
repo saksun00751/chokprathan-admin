@@ -249,6 +249,12 @@ export const errors: typeof th = {
     syncFailed: "ຊິງຄ໌ບໍ່ສຳເລັດ ກວດການຕັ້ງຄ່າ AMB",
     productOn: "ເປີດຄ່າຍເກມແລ້ວ",
     productOff: "ປິດຄ່າຍເກມແລ້ວ",
+    productsOn: "ເປີດແລ້ວ {n} ຄ່າຍ",
+    productsOff: "ປິດແລ້ວ {n} ຄ່າຍ",
+    productsUnchanged: "ບໍ່ມີຄ່າຍທີ່ຕ້ອງປ່ຽນ",
+    logoSaved: "ບັນທຶກໂລໂກ້ແລ້ວ {width}×{height} ພິກເຊວ {kb} KB",
+    logoRemoved: "ລຶບໂລໂກ້ແລ້ວ",
+    logoNotReady: "ຍັງໃສ່ໂລໂກ້ບໍ່ໄດ້: ອັບເດດຖານຂໍ້ມູນຂອງໜ້າບ້ານກ່ອນ",
   },
   admin: {
     resultPaid: "ຈ່າຍລາງວັນແລ້ວ",

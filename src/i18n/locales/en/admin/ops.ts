@@ -134,6 +134,11 @@ export const ops: typeof th = {
       logoutConfirm: "Log out: asks for confirmation first",
       staffDelete: "Owners can delete staff; their past activity is kept",
       staffListAvatar: "The staff list shows each person's picture",
+      gameLogo: "Games page: upload a logo for each provider",
+      memberGameLogo: "Games page: provider cards show their logo",
+      gameManage: "Games page: new table with search, filters and switching many providers at once",
+      gameLogoBulk: "Games page: upload several logos at once",
+      mobileMenu: "Small screens: the menu opens from the ☰ button at the top left, replacing the sideways menu bar",
     },
   },
   rounds: {

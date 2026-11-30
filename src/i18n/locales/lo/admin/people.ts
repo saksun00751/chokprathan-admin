@@ -310,6 +310,7 @@ export const people: typeof th = {
       "deposit.approve": "ອະນຸມັດຝາກ",
       "games.sync": "ຊິງຄ໌ລາຍການເກມ",
       "games.product": "ເປີດ/ປິດຄ່າຍເກມ",
+      "games.logo": "ແກ້ໂລໂກ້ຄ່າຍເກມ",
       "deposit.reject": "ປະຕິເສດຝາກ",
       "withdraw.approve": "ອະນຸມັດຖອນ",
       "withdraw.reject": "ປະຕິເສດຖອນ",

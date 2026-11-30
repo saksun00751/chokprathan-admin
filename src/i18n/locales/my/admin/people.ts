@@ -312,6 +312,7 @@ export const people: typeof th = {
       "deposit.reject": "ငွေသွင်း ငြင်းပယ်ခဲ့",
       "games.sync": "ဂိမ်းစာရင်း ချိန်ကိုက်ခြင်း",
       "games.product": "ဂိမ်းကုမ္ပဏီ ဖွင့်/ပိတ်",
+      "games.logo": "ဂိမ်းကုမ္ပဏီ လိုဂို ပြင်ခဲ့",
       "withdraw.approve": "ငွေထုတ် အတည်ပြုခဲ့",
       "withdraw.reject": "ငွေထုတ် ငြင်းပယ်ခဲ့",
       "promotion.create": "ပရိုမိုးရှင်း ထည့်ခဲ့",

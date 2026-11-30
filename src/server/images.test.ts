@@ -35,6 +35,11 @@ describe("compressImage", () => {
     expect([r.width, r.height, r.meta.hasAlpha]).toEqual([640, 128, true]);
   });
 
+  test("fits a game provider logo in 320×160 as WebP and keeps transparency", async () => {
+    const r = await ok(await blank(1280, 320), "gameLogo");
+    expect([r.ext, r.width, r.height, r.meta.hasAlpha]).toEqual(["webp", 320, 80, true]);
+  });
+
   test("makes an icon 512×512", async () => {
     const r = await ok(await blank(1024, 1024), "icon");
     expect([r.ext, r.width, r.height]).toEqual(["webp", 512, 512]);
@@ -50,6 +55,8 @@ describe("compressImage", () => {
     ["icon", 400, 400, "tooSmall"],
     ["icon", 600, 512, "notSquare"],
     ["share", 500, 300, "tooSmall"],
+    ["gameLogo", 63, 100, "tooSmall"],
+    ["gameLogo", 100, 63, "tooSmall"],
   ] as const)("refuses a %s of %i×%i", async (profile, w, h, reason) => {
     expect(await compressImage(await blank(w, h), profile)).toEqual({ ok: false, reason });
   });

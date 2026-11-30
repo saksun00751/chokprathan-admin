@@ -249,6 +249,12 @@ export const errors: typeof th = {
     syncFailed: "Sync failed. Check the AMB settings.",
     productOn: "Provider turned on",
     productOff: "Provider turned off",
+    productsOn: "Turned on {n} providers",
+    productsOff: "Turned off {n} providers",
+    productsUnchanged: "No provider needed changing",
+    logoSaved: "Logo saved: {width}×{height} px, {kb} KB",
+    logoRemoved: "Logo removed",
+    logoNotReady: "Logos aren't available yet: update the member site's database first.",
   },
   admin: {
     resultPaid: "Winnings paid",

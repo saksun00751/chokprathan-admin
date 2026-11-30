@@ -249,6 +249,12 @@ export const errors: typeof th = {
     syncFailed: "ធ្វើសមកាលកម្មមិនបាន។ សូមពិនិត្យការកំណត់ AMB។",
     productOn: "បានបើកអ្នកផ្តល់ហ្គេម",
     productOff: "បានបិទអ្នកផ្តល់ហ្គេម",
+    productsOn: "បានបើកអ្នកផ្តល់ {n}",
+    productsOff: "បានបិទអ្នកផ្តល់ {n}",
+    productsUnchanged: "គ្មានអ្នកផ្តល់ដែលត្រូវផ្លាស់ប្តូរទេ",
+    logoSaved: "បានរក្សាទុកឡូហ្គោ {width}×{height} px, {kb} KB",
+    logoRemoved: "បានលុបឡូហ្គោ",
+    logoNotReady: "មិនទាន់ដាក់ឡូហ្គោបានទេ៖ សូមធ្វើបច្ចុប្បន្នភាពមូលដ្ឋានទិន្នន័យរបស់គេហទំព័រសមាជិកជាមុនសិន។",
   },
   admin: {
     resultPaid: "បានបង់រង្វាន់",

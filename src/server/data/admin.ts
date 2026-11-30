@@ -23,6 +23,7 @@ import { roundHasBills } from "@/server/services/round-configs";
 import { getRound, phaseOf, toRound, type RoundPhase, type RoundRow } from "@/server/services/rounds";
 import { pointsOf } from "@/server/services/points";
 import { gameHistory } from "@/server/data/game-history";
+import { listGameProducts } from "@/server/services/game-products";
 import { blockedAmong, blocksFor, listBlocks, type BlockRow } from "@/server/services/blocklist";
 import { isBlockKind, type Identity } from "@/domain/blocklist";
 import { getSetting, getSettings } from "@/server/services/settings";
@@ -672,14 +673,8 @@ export async function getAdminGames() {
         ),
       [],
     );
-  const [products, dayRows, weekRows, shortfalls] = await Promise.all([
-    tolerateMissingTable(
-      () =>
-        q<{ product_id: string; name: string; grp: string; enabled: number; available: number; games: number; synced_at: number | null }>(
-          "SELECT product_id, name, grp, enabled, available, games, synced_at FROM game_products ORDER BY grp, sort, name",
-        ),
-      null,
-    ),
+  const [listed, dayRows, weekRows, shortfalls] = await Promise.all([
+    listGameProducts(),
     sums(today),
     sums(week),
     tolerateMissingTable(
@@ -715,7 +710,9 @@ export async function getAdminGames() {
     }
     return by;
   };
+  const products = listed?.rows ?? null;
   return {
+    logosReady: listed?.logos ?? false,
     ready: products !== null,
     lastSync: products?.reduce<number | null>((m, p) => (p.synced_at && (!m || p.synced_at > m) ? p.synced_at : m), null) ?? null,
     products: (products ?? []).map((p) => ({
@@ -725,6 +722,7 @@ export async function getAdminGames() {
       enabled: p.enabled === 1,
       available: p.available === 1,
       games: Number(p.games),
+      logo: p.logo,
     })),
     today: shape(dayRows),
     week: shape(weekRows),

@@ -248,6 +248,12 @@ export const errors = {
     syncFailed: "ซิงค์ไม่สำเร็จ ตรวจการตั้งค่า AMB",
     productOn: "เปิดค่ายเกมแล้ว",
     productOff: "ปิดค่ายเกมแล้ว",
+    productsOn: "เปิดแล้ว {n} ค่าย",
+    productsOff: "ปิดแล้ว {n} ค่าย",
+    productsUnchanged: "ไม่มีค่ายที่ต้องเปลี่ยน",
+    logoSaved: "บันทึกโลโก้แล้ว {width}×{height} พิกเซล {kb} KB",
+    logoRemoved: "ลบโลโก้แล้ว",
+    logoNotReady: "ยังใส่โลโก้ไม่ได้: อัปเดตฐานข้อมูลของหน้าบ้านก่อน",
   },
   admin: {
     resultPaid: "จ่ายรางวัลแล้ว",

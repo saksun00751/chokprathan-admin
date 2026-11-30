@@ -16,7 +16,8 @@ export type WhatsNewKey =
   | "bills" | "resultHistory" | "exposure" | "transactions" | "referrals" | "whatsNew" | "groupSwitch" | "nameEditor"
   | "resultEntry" | "menu" | "branding" | "imageCompress" | "profile" | "avatarMenu"
   | "staffPortrait" | "portraits" | "avatarConfirm" | "avatarButton" | "logoutConfirm"
-  | "staffDelete" | "staffListAvatar";
+  | "staffDelete" | "staffListAvatar" | "gameLogo" | "memberGameLogo"
+  | "gameManage" | "gameLogoBulk" | "mobileMenu";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -34,6 +35,16 @@ export interface Release {
 
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
+  {
+    day: "2026-11-30",
+    items: [
+      { key: "memberGameLogo", area: "member", kind: "added" },
+      { key: "gameLogo", area: "admin", kind: "added", link: { href: "/games", need: "games.manage" } },
+      { key: "gameManage", area: "admin", kind: "changed", link: { href: "/games", need: "games.manage" } },
+      { key: "gameLogoBulk", area: "admin", kind: "added", link: { href: "/games", need: "games.manage" } },
+      { key: "mobileMenu", area: "admin", kind: "changed" },
+    ],
+  },
   {
     day: "2026-11-28",
     items: [

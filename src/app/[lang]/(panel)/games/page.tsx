@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { GameProductToggle } from "@/components/admin/games-admin";
+import { GameTable } from "@/components/admin/game-table";
 import { Table, Td, Th } from "@/components/admin/ui";
-import { Badge, Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
+import { Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { GAME_GROUPS } from "@/domain/game-products";
 import { fmt, formatDateTime } from "@/i18n/format";
 import { getI18n, titled } from "@/i18n/rsc";
@@ -32,6 +32,15 @@ async function GamesBody() {
 
       {/* The member site owns the aggregator and syncs the catalog; the back office only switches products on and off. */}
       <p className="text-sm text-ink-3">{data.lastSync ? fmt(ga.lastSync, { time: formatDateTime(data.lastSync, lang) }) : ga.never}</p>
+
+      <section aria-labelledby="game-products">
+        <SectionTitle id="game-products">{ga.products}</SectionTitle>
+        {data.products.length === 0 ? (
+          <p className="rounded-card border border-line bg-surface px-4 py-6 text-center text-sm text-ink-3">{ga.noProducts}</p>
+        ) : (
+          <GameTable products={data.products} groups={groups} logos={data.logosReady} />
+        )}
+      </section>
 
       <section aria-labelledby="game-stats">
         <SectionTitle id="game-stats">{ga.stats}</SectionTitle>
@@ -63,58 +72,6 @@ async function GamesBody() {
           </tbody>
         </Table>
         <p className="mt-2 text-xs text-ink-3">{ga.netHint}</p>
-      </section>
-
-      <section aria-labelledby="game-products">
-        <SectionTitle id="game-products">{ga.products}</SectionTitle>
-        {data.products.length === 0 ? (
-          <p className="rounded-card border border-line bg-surface px-4 py-6 text-center text-sm text-ink-3">{ga.noProducts}</p>
-        ) : (
-          GAME_GROUPS.map((k) => {
-            const list = data.products.filter((p) => (p.group === k ? true : k === "other" && !GAME_GROUPS.includes(p.group as never)));
-            if (list.length === 0) return null;
-            return (
-              <div key={k} className="mb-6">
-                <h3 className="mb-2 text-sm font-semibold text-ink-2">
-                  {groups[k]} ({list.length})
-                </h3>
-                <Table minWidth={560}>
-                  <thead>
-                    <tr>
-                      <Th>{ga.productCol}</Th>
-                      <Th align="right">{ga.gamesCol}</Th>
-                      <Th>{ga.state}</Th>
-                      <Th align="right" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {list.map((p) => (
-                      <tr key={p.id}>
-                        <Td>
-                          <span className="block font-medium">{p.name}</span>
-                          <span className="block font-mono text-[11px] text-ink-3">{p.id}</span>
-                        </Td>
-                        <Td align="right" className="tnum">
-                          {p.games.toLocaleString("en-US")}
-                        </Td>
-                        <Td>
-                          {!p.available ? (
-                            <Badge tone="outline">{ga.notOffered}</Badge>
-                          ) : p.enabled ? (
-                            <Badge tone="success">{ga.on}</Badge>
-                          ) : (
-                            <Badge tone="outline">{ga.off}</Badge>
-                          )}
-                        </Td>
-                        <Td align="right">{p.available && <GameProductToggle id={p.id} name={p.name} enabled={p.enabled} />}</Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </div>
-            );
-          })
-        )}
       </section>
 
       <section aria-labelledby="game-shortfalls">

@@ -249,6 +249,12 @@ export const errors: typeof th = {
     syncFailed: "ချိန်ကိုက်၍ မရပါ။ AMB ဆက်တင်များကို စစ်ဆေးပါ။",
     productOn: "ဂိမ်းကုမ္ပဏီ ဖွင့်ပြီး",
     productOff: "ဂိမ်းကုမ္ပဏီ ပိတ်ပြီး",
+    productsOn: "ကုမ္ပဏီ {n} ခု ဖွင့်ပြီး",
+    productsOff: "ကုမ္ပဏီ {n} ခု ပိတ်ပြီး",
+    productsUnchanged: "ပြောင်းရန် ကုမ္ပဏီ မရှိပါ",
+    logoSaved: "လိုဂို သိမ်းပြီး {width}×{height} px၊ {kb} KB",
+    logoRemoved: "လိုဂို ဖျက်ပြီး",
+    logoNotReady: "လိုဂို မထည့်နိုင်သေးပါ- အဖွဲ့ဝင်ဆိုက်၏ ဒေတာဘေ့စ်ကို အရင် အပ်ဒိတ်လုပ်ပါ။",
   },
   admin: {
     resultPaid: "ဆုငွေ ပေးပြီးပါပြီ",
