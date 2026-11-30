@@ -194,6 +194,7 @@ export const content: typeof th = {
     connection: "ການເຊື່ອມຕໍ່ AMB",
     apiReady: "ເຊື່ອມຕໍ່ API ແລ້ວ ({host})",
     apiMissing: "ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ AMB_API_URL, AMB_AGENT ແລະ AMB_API_KEY ໃນເຊີບເວີ",
+    identity: "ຄຳນຳໜ້າຊື່ຜູ້ຫຼິ້ນ {prefix} · ສະກຸນເງິນ {currency} (ຕ້ອງກົງກັບໜ້າບ້ານ)",
     callbacksReady: "ກວດລາຍເຊັນ callback ດ້ວຍ AMB_SIGNATURE_KEY",
     callbacksMissing: "ຍັງບໍ່ໄດ້ຕັ້ງ AMB_SIGNATURE_KEY: ລະບົບປະຕິເສດທຸກ callback (ຫຼິ້ນເກມບໍ່ໄດ້)",
     ipLimited: "ຮັບ callback ສະເພາະ IP ທີ່ກຳນົດ",

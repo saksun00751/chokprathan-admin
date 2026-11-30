@@ -8,6 +8,7 @@ import { autoResults, ensureRounds, resumeSettlements } from "./rounds";
 import { refreshRoundConfigs } from "./round-configs";
 import { settlePendingGuesses } from "./activities";
 import { rollupStats } from "@/server/stats/rollup";
+import { syncIfDue } from "./game-sync";
 import { sealAudit, verifyAudit } from "./audit";
 
 /**
@@ -96,6 +97,8 @@ export async function tick(now = Date.now()) {
   } finally {
     state.ticking = false;
   }
+  // The game catalog calls the aggregator for minutes at worst: it must not delay rounds and payouts.
+  void syncIfDue(now);
 }
 
 /** Start the timer once per process (called from instrumentation at server start). */

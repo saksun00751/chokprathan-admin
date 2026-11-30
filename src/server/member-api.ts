@@ -7,13 +7,15 @@ import type { GameProductRow } from "@/server/services/game-products";
 const MIN_KEY = 32;
 const digest = (v: string) => createHash("sha256").update(v).digest();
 
+/** Digests are equal in length, so the comparison takes the same time whatever was sent. */
+export const sameKey = (given: string, key: string) => timingSafeEqual(digest(given), digest(key));
+
 /** "off" without a usable MEMBER_API_KEY: the API then does not exist. */
 export function memberApiAccess(configured: string | undefined, authorization: string | null): "off" | "denied" | "ok" {
   const key = configured?.trim() ?? "";
   if (key.length < MIN_KEY) return "off";
   const given = authorization?.startsWith("Bearer ") ? authorization.slice(7) : "";
-  // Digests are equal in length, so the comparison takes the same time whatever was sent.
-  return timingSafeEqual(digest(given), digest(key)) ? "ok" : "denied";
+  return sameKey(given, key) ? "ok" : "denied";
 }
 
 export interface ProviderPayload {

@@ -197,6 +197,7 @@ export const content: typeof th = {
     connection: "AMB connection",
     apiReady: "API connected ({host})",
     apiMissing: "AMB_API_URL, AMB_AGENT and AMB_API_KEY aren't set on the server yet",
+    identity: "Player prefix {prefix} · currency {currency} (must match the member site)",
     callbacksReady: "Callback signatures are checked with AMB_SIGNATURE_KEY",
     callbacksMissing: "AMB_SIGNATURE_KEY isn't set: every callback is refused (games can't be played)",
     ipLimited: "Callbacks accepted only from the listed IPs",

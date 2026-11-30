@@ -40,7 +40,7 @@ import { adjustBankAccount, archiveBankAccount, saveBankAccount, type BankAccoun
 import { approveDeposit, approveWithdrawal, rejectDeposit, rejectWithdrawal } from "@/server/services/finance";
 import { closeMember, reopenMember, updateMember, type MemberEdit, type MemberEditError } from "@/server/services/members";
 import { getLotto, invalidateLottos, listLottos, createLotto, setGroupEnabled } from "@/server/services/lottos";
-import { limitLocal } from "@/server/services/ratelimit";
+import { limitLocal, limitShared } from "@/server/services/ratelimit";
 import { setManualLimit } from "@/server/services/risk";
 import { writeOffDebt } from "@/server/services/debts";
 import { correctResult, previewCorrection, type Change, type CorrectionPreview } from "@/server/services/correction";
@@ -53,6 +53,8 @@ import { createStaff, deleteRole, deleteStaff, resetStaffPassword, resetStaffTot
 import { InsufficientFundsError, move } from "@/server/services/wallet";
 import { saveImage } from "@/server/uploads";
 import { findGameLogo, setProductsEnabled, writeGameLogo } from "@/server/services/game-products";
+import { ambReady } from "@/server/amb";
+import { runSync } from "@/server/services/game-sync";
 import { isProductId, MAX_BULK_PRODUCTS } from "@/domain/game-admin";
 import { updateBranding } from "@/server/services/branding";
 import { invalidate } from "@/server/cache";
@@ -1270,7 +1272,7 @@ export async function saveActivitiesAction(input: ActivitySettings): Promise<Act
   return done(a.saved);
 }
 
-/* ---------- game products (the member site syncs the catalog; admin only switches products on/off) ---------- */
+/* ---------- game providers: switches, logos, catalog sync ---------- */
 
 /** Offer a product to members, or take it off the lobby. */
 export async function setGameProductAction(productId: string, enabled: boolean): Promise<ActionResult> {
@@ -1319,4 +1321,27 @@ export async function setGameLogoAction(productId: string, formData: FormData | 
   invalidate("games:");
   await audit(g.viewer.id, "games.logo", `product:${productId}`, changes({ logo: found.logo }, { logo }), Date.now(), g.ip);
   return done(message);
+}
+
+const SYNC_NAMED = 10;
+
+/** Pull the catalog from the aggregator now (the scheduler also does it daily). */
+export async function syncGamesAction(): Promise<ActionResult> {
+  const g = await gate("games.manage");
+  if ("refusal" in g) return g.refusal;
+  if (!ambReady()) return { ok: false, error: g.e.games.syncFailed };
+  if (!(await limitShared("games-sync", 1, 60_000)).ok) return { ok: false, error: g.e.generic.tooFast };
+  try {
+    const r = await runSync();
+    if (!r.ran) return { ok: false, error: g.e.games.syncBusy };
+    const { products, games, failed } = r.value;
+    await audit(g.viewer.id, "games.sync", "games", { products, games, failed: failed.length, ids: failed.slice(0, SYNC_NAMED) }, Date.now(), g.ip);
+    if (failed.length === 0) return done(fmt(g.e.games.synced, { products, games }));
+    const rest = failed.length - SYNC_NAMED;
+    const names = failed.slice(0, SYNC_NAMED).join(", ") + (rest > 0 ? ` ${fmt(g.e.games.syncMore, { n: rest })}` : "");
+    return done(fmt(g.e.games.syncedSome, { products, games, failed: names }));
+  } catch (error) {
+    console.error("[games] manual sync failed:", error instanceof Error ? error.message : error);
+    return { ok: false, error: g.e.games.syncFailed };
+  }
 }

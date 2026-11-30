@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2, Upload } from "lucide-react";
+import { RefreshCw, Trash2, Upload } from "lucide-react";
 import { useRef, useTransition } from "react";
 import { useConfirm } from "@/components/admin/confirm";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { MAX_LOGO_BYTES, type AdminProduct } from "@/domain/game-admin";
 import { useI18n } from "@/i18n/client";
 import { fmt } from "@/i18n/format";
 import type { ActionResult } from "@/lib/action";
-import { setGameLogoAction, setGameProductAction } from "@/server/actions/admin";
+import { setGameLogoAction, setGameProductAction, syncGamesAction } from "@/server/actions/admin";
 
 function useSave() {
   const toast = useToast();
@@ -116,5 +116,17 @@ export function GameLogoCell({ id, name, logo }: { id: string; name: string; log
         }}
       />
     </div>
+  );
+}
+
+/** Pulls the providers and games from the aggregator now. */
+export function GameSyncButton({ ready }: { ready: boolean }) {
+  const ga = useI18n().t.admin.content.games;
+  const { pending, save } = useSave();
+  return (
+    <Button variant="secondary" size="sm" loading={pending} disabled={!ready} onClick={() => save(syncGamesAction, ga.sync)}>
+      {!pending && <RefreshCw className="size-4" aria-hidden="true" />}
+      {ga.sync}
+    </Button>
   );
 }

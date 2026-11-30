@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { GameTable } from "@/components/admin/game-table";
+import { GameSyncButton } from "@/components/admin/games-admin";
 import { Table, Td, Th } from "@/components/admin/ui";
 import { Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { GAME_GROUPS } from "@/domain/game-products";
@@ -30,8 +31,18 @@ async function GamesBody() {
     <div className="flex flex-col gap-8">
       {!data.ready && <p className="rounded-card border border-warning bg-warning-soft px-4 py-3 text-sm">{ga.notReady}</p>}
 
-      {/* The member site owns the aggregator and syncs the catalog; the back office only switches products on and off. */}
-      <p className="text-sm text-ink-3">{data.lastSync ? fmt(ga.lastSync, { time: formatDateTime(data.lastSync, lang) }) : ga.never}</p>
+      <section aria-label={ga.connection} className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3">
+        <div className="mr-auto text-sm">
+          <p className={data.connection.ready ? "font-medium" : "font-medium text-warning"}>
+            {data.connection.ready ? fmt(ga.apiReady, { host: data.connection.host ?? "-" }) : ga.apiMissing}
+          </p>
+          <p className="text-ink-3">
+            {fmt(ga.identity, { prefix: data.connection.prefix, currency: data.connection.currency })} ·{" "}
+            {data.lastSync ? fmt(ga.lastSync, { time: formatDateTime(data.lastSync, lang) }) : ga.never}
+          </p>
+        </div>
+        <GameSyncButton ready={data.connection.ready} />
+      </section>
 
       <section aria-labelledby="game-products">
         <SectionTitle id="game-products">{ga.products}</SectionTitle>

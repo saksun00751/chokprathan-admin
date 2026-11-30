@@ -247,6 +247,8 @@ export const errors: typeof th = {
     synced: "ຊິງຄ໌ແລ້ວ {products} ຄ່າຍ {games} ເກມ",
     syncedSome: "ຊິງຄ໌ແລ້ວ {products} ຄ່າຍ {games} ເກມ (ບໍ່ສຳເລັດ: {failed})",
     syncFailed: "ຊິງຄ໌ບໍ່ສຳເລັດ ກວດການຕັ້ງຄ່າ AMB",
+    syncBusy: "ກຳລັງຊິງຄ໌ຢູ່ ລໍຖ້າຄາວໜຶ່ງ",
+    syncMore: "ແລະ ອີກ {n} ຄ່າຍ",
     productOn: "ເປີດຄ່າຍເກມແລ້ວ",
     productOff: "ປິດຄ່າຍເກມແລ້ວ",
     productsOn: "ເປີດແລ້ວ {n} ຄ່າຍ",

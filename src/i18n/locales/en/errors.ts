@@ -247,6 +247,8 @@ export const errors: typeof th = {
     synced: "Synced {products} providers, {games} games",
     syncedSome: "Synced {products} providers, {games} games (failed: {failed})",
     syncFailed: "Sync failed. Check the AMB settings.",
+    syncBusy: "A sync is already running. Please wait.",
+    syncMore: "and {n} more",
     productOn: "Provider turned on",
     productOff: "Provider turned off",
     productsOn: "Turned on {n} providers",

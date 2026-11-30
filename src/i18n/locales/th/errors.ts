@@ -246,6 +246,8 @@ export const errors = {
     synced: "ซิงค์แล้ว {products} ค่าย {games} เกม",
     syncedSome: "ซิงค์แล้ว {products} ค่าย {games} เกม (ไม่สำเร็จ: {failed})",
     syncFailed: "ซิงค์ไม่สำเร็จ ตรวจการตั้งค่า AMB",
+    syncBusy: "กำลังซิงค์อยู่ รอสักครู่",
+    syncMore: "และอีก {n} ค่าย",
     productOn: "เปิดค่ายเกมแล้ว",
     productOff: "ปิดค่ายเกมแล้ว",
     productsOn: "เปิดแล้ว {n} ค่าย",

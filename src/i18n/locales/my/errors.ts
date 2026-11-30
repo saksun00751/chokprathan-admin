@@ -247,6 +247,8 @@ export const errors: typeof th = {
     synced: "ကုမ္ပဏီ {products} ခု၊ ဂိမ်း {games} ခု ချိန်ကိုက်ပြီး",
     syncedSome: "ကုမ္ပဏီ {products} ခု၊ ဂိမ်း {games} ခု ချိန်ကိုက်ပြီး (မအောင်မြင်- {failed})",
     syncFailed: "ချိန်ကိုက်၍ မရပါ။ AMB ဆက်တင်များကို စစ်ဆေးပါ။",
+    syncBusy: "ချိန်ကိုက်နေဆဲဖြစ်သည်၊ ခဏစောင့်ပါ။",
+    syncMore: "နှင့် နောက်ထပ် {n} ခု",
     productOn: "ဂိမ်းကုမ္ပဏီ ဖွင့်ပြီး",
     productOff: "ဂိမ်းကုမ္ပဏီ ပိတ်ပြီး",
     productsOn: "ကုမ္ပဏီ {n} ခု ဖွင့်ပြီး",

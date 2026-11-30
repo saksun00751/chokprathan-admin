@@ -193,6 +193,7 @@ export const content = {
     connection: "การเชื่อมต่อ AMB",
     apiReady: "เชื่อมต่อ API แล้ว ({host})",
     apiMissing: "ยังไม่ได้ตั้งค่า AMB_API_URL, AMB_AGENT และ AMB_API_KEY ในเซิร์ฟเวอร์",
+    identity: "คำนำหน้าชื่อผู้เล่น {prefix} · สกุลเงิน {currency} (ต้องตรงกับหน้าบ้าน)",
     callbacksReady: "ตรวจลายเซ็น callback ด้วย AMB_SIGNATURE_KEY",
     callbacksMissing: "ยังไม่ได้ตั้ง AMB_SIGNATURE_KEY: ระบบปฏิเสธทุก callback (เล่นเกมไม่ได้)",
     ipLimited: "รับ callback เฉพาะ IP ที่กำหนด",

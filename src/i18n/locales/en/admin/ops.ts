@@ -139,6 +139,7 @@ export const ops: typeof th = {
       gameManage: "Games page: new table with search, filters and switching many providers at once",
       gameLogoBulk: "Games page: upload several logos at once",
       mobileMenu: "Small screens: the menu opens from the ☰ button at the top left, replacing the sideways menu bar",
+      gameSync: "Games page: see the AMB connection and sync the game list",
     },
   },
   rounds: {

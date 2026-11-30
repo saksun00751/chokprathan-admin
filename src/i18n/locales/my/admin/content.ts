@@ -198,6 +198,7 @@ export const content: typeof th = {
     connection: "AMB ချိတ်ဆက်မှု",
     apiReady: "API ချိတ်ဆက်ပြီး ({host})",
     apiMissing: "ဆာဗာတွင် AMB_API_URL၊ AMB_AGENT နှင့် AMB_API_KEY မသတ်မှတ်ရသေးပါ",
+    identity: "ကစားသူ ရှေ့ဆက် {prefix} · ငွေကြေး {currency} (အဖွဲ့ဝင်ဆိုက်နှင့် တူရမည်)",
     callbacksReady: "callback လက်မှတ်များကို AMB_SIGNATURE_KEY ဖြင့် စစ်ဆေးသည်",
     callbacksMissing: "AMB_SIGNATURE_KEY မသတ်မှတ်ရသေး- callback အားလုံး ငြင်းပယ်ခံရမည် (ဂိမ်းကစား၍ မရ)",
     ipLimited: "သတ်မှတ်ထားသော IP များမှသာ callback လက်ခံသည်",

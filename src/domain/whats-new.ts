@@ -17,7 +17,7 @@ export type WhatsNewKey =
   | "resultEntry" | "menu" | "branding" | "imageCompress" | "profile" | "avatarMenu"
   | "staffPortrait" | "portraits" | "avatarConfirm" | "avatarButton" | "logoutConfirm"
   | "staffDelete" | "staffListAvatar" | "gameLogo" | "memberGameLogo"
-  | "gameManage" | "gameLogoBulk" | "mobileMenu";
+  | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -43,6 +43,7 @@ export const RELEASES: readonly Release[] = [
       { key: "gameManage", area: "admin", kind: "changed", link: { href: "/games", need: "games.manage" } },
       { key: "gameLogoBulk", area: "admin", kind: "added", link: { href: "/games", need: "games.manage" } },
       { key: "mobileMenu", area: "admin", kind: "changed" },
+      { key: "gameSync", area: "admin", kind: "added", link: { href: "/games", need: "games.manage" } },
     ],
   },
   {
