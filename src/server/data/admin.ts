@@ -5,6 +5,7 @@ import { io } from "next/cache";
 import { SELF_DRAWN_SQL } from "@/domain/auto-result";
 import { maskAccount, maskPhone } from "@/domain/banks";
 import type { LottoGroupInfo } from "@/domain/lotto-groups";
+import { type MemberListView, type MemberSort } from "@/domain/member-list";
 import { dayKey, dayStartMs } from "@/core/rules/time";
 import type { LottoGroup, ResultFormat } from "@/core/rules/types";
 import { json, q, q1, tolerateMissingTable } from "@/server/db";
@@ -26,7 +27,7 @@ import { gameHistory } from "@/server/data/game-history";
 import { ambUsername } from "@/domain/game-products";
 import { listGameProducts } from "@/server/services/game-products";
 import { ambCallbackUrl, ambPrefix, ambStatus } from "@/server/amb";
-import { blockedAmong, blocksFor, listBlocks, type BlockRow } from "@/server/services/blocklist";
+import { blockedAmong, blocksFor, listBlocks, othersBlocked, type BlockRow } from "@/server/services/blocklist";
 import { isBlockKind, type Identity } from "@/domain/blocklist";
 import { getSetting, getSettings } from "@/server/services/settings";
 import { listRoles, listStaff, listStaffNames } from "@/server/services/employees";
@@ -224,11 +225,34 @@ export async function getAdminRound(roundId: number) {
   };
 }
 
-export async function getMembers(search: string, limit = 100) {
+/** The order of the member list; the id breaks ties so a member never shows on two pages. */
+const MEMBER_ORDER: Record<MemberSort, string> = {
+  joined: "u.created_at DESC",
+  balance: "u.balance DESC",
+  bets: "bets DESC",
+  login: "u.last_login_at DESC",
+};
+
+export async function getMembers({ q: search, status, sort, limit, page }: MemberListView) {
   const viewer = await requireEmployee("members.view");
   await io();
-  const s = search.trim().slice(0, 40);
-  const like = `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const like = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const where = `u.role = 'member' AND u.is_simulated = 0 ${search ? "AND (u.phone LIKE ? OR u.name LIKE ? OR u.ref_code = ?)" : ""}`;
+  const params = search ? [like, like, search.toUpperCase()] : [];
+  // Anything that is neither active nor closed counts as suspended, as the badges show it.
+  const kind = "CASE WHEN u.status IN ('active','closed') THEN u.status ELSE 'suspended' END";
+  const groups = await q<{ kind: "active" | "suspended" | "closed"; n: number }>(
+    `SELECT ${kind} AS kind, COUNT(*) AS n FROM users u WHERE ${where} GROUP BY kind`,
+    ...params,
+  );
+  const counts = { all: 0, active: 0, suspended: 0, closed: 0 };
+  for (const g of groups) {
+    counts[g.kind] = Number(g.n);
+    counts.all += Number(g.n);
+  }
+  const total = counts[status];
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const current = Math.min(page, pages);
   const rows = await q<{
     id: number;
     phone: string | null;
@@ -238,15 +262,57 @@ export async function getMembers(search: string, limit = 100) {
     created_at: number;
     last_login_at: number | null;
     bets: number | null;
+    bank_code: string | null;
+    bank_account: string | null;
+    bank_name: string | null;
   }>(
-    `SELECT u.id, u.phone, u.name, u.status, u.balance, u.created_at, u.last_login_at,
+    `SELECT u.id, u.phone, u.name, u.status, u.balance, u.created_at, u.last_login_at, u.bank_code, u.bank_account, u.bank_name,
             (SELECT SUM(total_stake) FROM bills b WHERE b.user_id = u.id AND b.status IN ('won','lost','pending')) AS bets
-     FROM users u WHERE u.role = 'member' AND u.is_simulated = 0 ${s ? "AND (u.phone LIKE ? OR u.name LIKE ? OR u.ref_code = ?)" : ""}
-     ORDER BY u.created_at DESC LIMIT ?`,
-    ...(s ? [like, like, s.toUpperCase(), limit] : [limit]),
+     FROM users u WHERE ${where} ${status === "all" ? "" : `AND ${kind} = ?`}
+     ORDER BY ${MEMBER_ORDER[sort]}, u.id DESC LIMIT ? OFFSET ?`,
+    ...params,
+    ...(status === "all" ? [] : [status]),
+    limit,
+    (current - 1) * limit,
   );
+  // Warnings for the rows on this page: blocklist matches (checked on the real details) and money still owed.
+  const people = new Map<number, Identity>(
+    rows.map((r) => [r.id, { phone: r.phone, bankCode: r.bank_code, bankAccount: r.bank_account, name: r.name, bankName: r.bank_name }]),
+  );
+  const [blocked, owed] = rows.length
+    ? await Promise.all([
+        blockedAmong(people),
+        q<{ user_id: number; owed: number }>(
+          `SELECT user_id, SUM(outstanding) AS owed FROM member_debts WHERE outstanding > 0 AND user_id IN (${rows.map(() => "?").join(",")}) GROUP BY user_id`,
+          ...rows.map((r) => r.id),
+        ),
+      ])
+    : [new Set<number>(), []];
+  const debts = new Map(owed.map((d) => [d.user_id, Number(d.owed)]));
   const view = contactView(viewer);
-  return rows.map((r) => ({ ...r, phone: view.phone(r.phone) }));
+  const first = (current - 1) * limit;
+  // `no` is the row's position in the whole filtered list, so it carries on across pages.
+  return {
+    // Bank details were only needed for the blocklist check; the list does not carry them.
+    members: rows.map((r, i) => ({
+      id: r.id,
+      name: r.name,
+      status: r.status,
+      balance: r.balance,
+      bets: r.bets,
+      created_at: r.created_at,
+      last_login_at: r.last_login_at,
+      no: first + i + 1,
+      phone: view.phone(r.phone),
+      blocked: blocked.has(r.id),
+      /** satang still owed */
+      owed: debts.get(r.id) ?? 0,
+    })),
+    counts,
+    total,
+    page: current,
+    pages,
+  };
 }
 
 export async function getMember(userId: number) {
@@ -310,8 +376,21 @@ export async function getMember(userId: number) {
        FROM bills b JOIN rounds r ON r.id = b.round_id WHERE b.user_id = ? ORDER BY b.created_at DESC LIMIT 15`,
       userId,
     ),
-    q<{ id: number; wallet: string; type: string; amount: number; balance_after: number; ref: string | null; note: string | null; created_at: number }>(
-      "SELECT id, wallet, type, amount, balance_after, ref, note, created_at FROM transactions WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 20",
+    q<{
+      id: number;
+      wallet: string;
+      type: string;
+      amount: number;
+      balance_after: number;
+      ref: string | null;
+      note: string | null;
+      created_at: number;
+      actor_id: number | null;
+      staff: string | null;
+    }>(
+      `SELECT t.id, t.wallet, t.type, t.amount, t.balance_after, t.ref, t.note, t.created_at, t.actor_id, COALESCE(s.username, s.name) AS staff
+       FROM transactions t LEFT JOIN employees s ON s.id = t.actor_id
+       WHERE t.user_id = ? ORDER BY t.created_at DESC, t.id DESC LIMIT 20`,
       userId,
     ),
     user.upline1_id
@@ -336,6 +415,7 @@ export async function getMember(userId: number) {
     blocksFor({ phone: user.phone, bankCode: user.bank_code, bankAccount: user.bank_account, name: user.name, bankName: user.bank_name }),
     gameHistory(userId, lang, 20),
   ]);
+  const others = can(viewer, "members.block") ? await othersBlocked(blocks, userId) : new Map<number, number>();
   return {
     user: { ...user, phone: view.phone(user.phone), bank_account: view.account(user.bank_account), closed_by_name: closedBy?.name ?? null },
     points: points.points,
@@ -354,6 +434,8 @@ export async function getMember(userId: number) {
       reason: b.reason,
       createdAt: b.created_at,
       creator: b.creator,
+      /** other members this entry also blocks (counted only for staff who may lift it) */
+      others: others.get(b.id) ?? 0,
     })),
     adjustments: adjustments.map((a) => ({ ...a, before: Number(a.balance_after) - Number(a.amount) })),
     totals: { stake: totals?.stake ?? 0, payout: totals?.payout ?? 0, bills: totals?.n ?? 0, deposits: money?.dep ?? 0, withdrawals: money?.wd ?? 0 },

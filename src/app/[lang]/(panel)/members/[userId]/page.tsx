@@ -1,17 +1,22 @@
+import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { MemberActions, MemberCloseForm, MemberEditForm, MemberPointsForm } from "@/components/admin/forms";
-import { MemberBlockForm, UnblockButton } from "@/components/admin/blocklist";
+import { MemberCloseForm, MemberEditForm, MemberPasswordForm, MemberStatusForm } from "@/components/admin/forms";
+import { MemberBlockForm, MemberUnblockForm } from "@/components/admin/blocklist";
 import { DebtList } from "@/components/admin/debt-list";
+import { MemberAdjust } from "@/components/admin/member-adjust";
+import { ModalButton } from "@/components/admin/modal-button";
 import { Figure } from "@/components/admin/ui";
 import { CopyButton } from "@/components/ui/action-button";
-import { Badge, Card, Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
+import { Badge, Card, InfoRow, Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { BILL_TONE, type BillStatus } from "@/domain/labels";
 import { formatBaht } from "@/core/rules/money";
+import { txActor, type TxActor } from "@/domain/tx-actor";
 import { fmt, formatDate, formatDateTime } from "@/i18n/format";
 import { bankName } from "@/i18n/labels";
 import { getI18n, titled } from "@/i18n/rsc";
+import { cn } from "@/lib/cn";
 import { getMember } from "@/server/data/admin";
 
 export const generateMetadata = () => titled((t) => t.admin.people.member.title);
@@ -34,8 +39,20 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
   const { lang, t: d } = i18n;
   const mb = d.admin.people.member;
   const mm = d.admin.people.members;
+  const mc = d.admin.content.member;
   const { user, totals, bills, tx, upline, adjustments } = data;
   const closed = user.status === "closed";
+  const canAdjustAny = !closed && (data.can.adjust || data.can.points);
+  const blocks = data.blocks.map((b) => ({
+    id: b.id,
+    kind: b.kind,
+    value: b.kind === "bank" ? `${b.bankCode ? bankName(b.bankCode, d) : d.admin.people.blocklist.anyBank} ${b.display}` : b.display,
+    detail: fmt(mb.blockedBy, { reason: b.reason, staff: b.creator ?? "-", time: formatDateTime(b.createdAt, lang) }),
+    others: b.others,
+  }));
+  const blocked = blocks.length > 0;
+  const time = (at: number | null) => (at ? formatDateTime(at, lang) : "-");
+  const actorName = (a: TxActor) => (a.by === "staff" ? a.name : a.by === "member" ? user.name : mb.txSystem);
 
   return (
     <>
@@ -49,6 +66,52 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
           </span>
         }
         description={fmt(mb.summary, { phone: user.phone ?? "-", date: formatDate(user.created_at, lang, "long"), ref: user.ref_code })}
+        actions={
+          <>
+            {data.can.edit && !closed && (
+              <ModalButton label={mc.editShort} title={mc.edit}>
+                <MemberEditForm
+                  userId={user.id}
+                  showContact={data.can.contact}
+                  current={{ name: user.name, phone: user.phone, bankCode: user.bank_code, bankAccount: user.bank_account, bankName: user.bank_name }}
+                />
+              </ModalButton>
+            )}
+            {blocked && data.can.block && (
+              <ModalButton label={mc.unblockShort} title={mc.unblockTitle} variant="danger">
+                <MemberUnblockForm blocks={blocks} suspended={user.status === "suspended"} />
+              </ModalButton>
+            )}
+            {data.can.manage && !closed && (
+              <ModalButton label={mc.setPassword} title={mc.resetPassword}>
+                <MemberPasswordForm userId={user.id} />
+              </ModalButton>
+            )}
+            {(data.can.close || (!closed && (data.can.manage || (data.can.block && !blocked)))) && (
+              <ModalButton label={mc.manage} title={mc.manage}>
+                <div className="flex flex-col divide-y divide-line [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+                  {data.can.block && !closed && !blocked && <MemberBlockForm userId={user.id} />}
+                  {/* Reopening a closed account is the way back, so it sits outside the danger zone. */}
+                  {data.can.close && closed && <MemberCloseForm userId={user.id} closed />}
+                  {!closed && (data.can.manage || data.can.close) && (
+                    <div>
+                      <section aria-labelledby="danger-zone" className="rounded-card border border-danger bg-danger-soft/40">
+                        <h3 id="danger-zone" className="flex items-center gap-2 border-b border-danger/30 px-4 py-2.5 text-sm font-semibold text-danger">
+                          <TriangleAlert className="size-4" aria-hidden="true" />
+                          {mc.dangerZone}
+                        </h3>
+                        <div className="flex flex-col divide-y divide-danger/20 px-4 [&>*]:py-4">
+                          {data.can.manage && <MemberStatusForm userId={user.id} status={user.status} />}
+                          {data.can.close && <MemberCloseForm userId={user.id} closed={false} />}
+                        </div>
+                      </section>
+                    </div>
+                  )}
+                </div>
+              </ModalButton>
+            )}
+          </>
+        }
       />
       <p className="mb-6 flex flex-wrap items-center gap-3 text-sm">
         <span className="text-ink-3">{d.admin.content.games.gameUser}</span>
@@ -68,64 +131,122 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
         <section role="status" className="mb-6 rounded-card border border-danger bg-danger-soft px-4 py-3 text-sm">
           <p className="font-semibold text-danger">{mb.blockedBanner}</p>
           <ul className="mt-2 flex flex-col gap-2">
-            {data.blocks.map((b) => {
-              const value = b.kind === "bank" ? `${b.bankCode ? bankName(b.bankCode, d) : d.admin.people.blocklist.anyBank} ${b.display}` : b.display;
-              return (
-                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-ink">
-                    <span className="font-medium">
-                      {d.admin.people.blocklist.kinds[b.kind]}: <span className="tnum">{value}</span>
-                    </span>
-                    <span className="block text-xs text-ink-2">
-                      {fmt(mb.blockedBy, { reason: b.reason, staff: b.creator ?? "-", time: formatDateTime(b.createdAt, lang) })}
-                    </span>
-                  </span>
-                  {data.can.block && <UnblockButton id={b.id} label={value} />}
-                </li>
-              );
-            })}
+            {blocks.map((b) => (
+              <li key={b.id} className="text-ink">
+                <span className="font-medium">
+                  {d.admin.people.blocklist.kinds[b.kind]}: <span className="tnum">{b.value}</span>
+                </span>
+                <span className="block text-xs text-ink-2">{b.detail}</span>
+              </li>
+            ))}
           </ul>
         </section>
       )}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-        <div className="flex min-w-0 flex-col gap-6">
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5">
-            <Figure label={mb.balance}>
-              <Money satang={user.balance} />
-            </Figure>
-            <Figure
-              label={mb.points}
-              hint={
-                data.pointRule.enabled
-                  ? fmt(mb.pointsHint, { amount: formatBaht(data.pointRule.every, { decimals: "auto" }), n: data.pointRule.points.toLocaleString("en-US") })
-                  : mb.pointsOff
-              }
-            >
-              <span className="tnum">{data.points.toLocaleString("en-US")}</span>
-            </Figure>
-            <Figure label={mb.rewards}>
-              <Money satang={user.cashback_balance} decimals="auto" /> / <Money satang={user.affiliate_balance} decimals="auto" />
-            </Figure>
-            <Figure label={mb.settled} hint={fmt(d.admin.shell.bills, { n: totals.bills })}>
-              <Money satang={totals.stake} decimals="auto" />
-            </Figure>
-            <Figure label={mb.netResult} tone={totals.payout - totals.stake >= 0 ? "good" : "bad"}>
-              <Money satang={totals.payout - totals.stake} sign decimals="auto" />
-            </Figure>
-          </dl>
+      <dl className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Figure label={mb.balance}>
+          <Money satang={user.balance} />
+        </Figure>
+        <Figure
+          label={mb.points}
+          hint={
+            data.pointRule.enabled
+              ? fmt(mb.pointsHint, { amount: formatBaht(data.pointRule.every, { decimals: "auto" }), n: data.pointRule.points.toLocaleString("en-US") })
+              : mb.pointsOff
+          }
+        >
+          <span className="tnum">{data.points.toLocaleString("en-US")}</span>
+        </Figure>
+        <Figure label={mb.rewards}>
+          <Money satang={user.cashback_balance} decimals="auto" /> / <Money satang={user.affiliate_balance} decimals="auto" />
+        </Figure>
+        <Figure
+          label={mb.netResult}
+          tone={totals.payout - totals.stake >= 0 ? "good" : "bad"}
+          hint={
+            <>
+              {mb.settled} <Money satang={totals.stake} decimals="auto" /> · {fmt(d.admin.shell.bills, { n: totals.bills })}
+            </>
+          }
+        >
+          <Money satang={totals.payout - totals.stake} sign decimals="auto" />
+        </Figure>
+      </dl>
 
-          {data.debts.length > 0 && (
-            <section aria-labelledby="debts">
-              <SectionTitle id="debts">{d.admin.people.debts.title}</SectionTitle>
-              <DebtList debts={data.debts} canWriteOff={data.can.writeOff} />
-            </section>
-          )}
+      <div className={cn("mb-6 grid grid-cols-1 gap-6 lg:items-start", canAdjustAny && "lg:grid-cols-[380px_minmax(0,1fr)]")}>
+        {canAdjustAny && (
+          <MemberAdjust
+            key={user.id}
+            userId={user.id}
+            balance={user.balance}
+            points={data.points}
+            pointRule={data.pointRule}
+            canCredit={data.can.adjust}
+            canPoints={data.can.points}
+          />
+        )}
+        <section aria-labelledby="info" className="min-w-0">
+          <Card className="p-5">
+            <h2 id="info" className="mb-2 text-lg font-semibold">
+              {mb.title}
+            </h2>
+            <dl className="divide-y divide-line">
+              <InfoRow label={mc.bank}>{bankName(user.bank_code, d)}</InfoRow>
+              <InfoRow label={mc.account}>
+                <span className="tnum tracking-[0.04em]">{user.bank_account ?? "-"}</span>
+              </InfoRow>
+              <InfoRow label={mc.accountName}>{user.bank_name ?? "-"}</InfoRow>
+              {upline && (
+                <InfoRow label={mb.upline}>
+                  <Link href={`/members/${upline.id}`} className="text-brand hover:underline">
+                    {upline.name} ({upline.phone})
+                  </Link>
+                </InfoRow>
+              )}
+              <InfoRow label={mb.deposits}>
+                <Money satang={totals.deposits} />
+              </InfoRow>
+              <InfoRow label={mb.withdrawals}>
+                <Money satang={totals.withdrawals} />
+              </InfoRow>
+              <InfoRow label={mb.firstDeposit}>{time(user.first_deposit_at)}</InfoRow>
+              <InfoRow label={mb.lastLogin}>{time(user.last_login_at)}</InfoRow>
+              <InfoRow label={mb.lastIp}>
+                <span className="tnum break-all">{user.last_ip ?? "-"}</span>
+              </InfoRow>
+              {user.turnover_required > 0 && (
+                <InfoRow label={mb.turnoverLeft}>
+                  <Money satang={user.turnover_required} className="text-warning" />
+                </InfoRow>
+              )}
+              {user.staff_note && (
+                <InfoRow label={mb.staffNote}>
+                  <span className="break-words whitespace-pre-line">{user.staff_note}</span>
+                </InfoRow>
+              )}
+            </dl>
+          </Card>
+        </section>
+      </div>
 
-          <section aria-labelledby="bills">
-            <SectionTitle id="bills">{mb.bills}</SectionTitle>
-            <Card className="divide-y divide-line">
+      {data.debts.length > 0 && (
+        <section aria-labelledby="debts" className="mb-6">
+          <SectionTitle id="debts">{d.admin.people.debts.title}</SectionTitle>
+          <DebtList debts={data.debts} canWriteOff={data.can.writeOff} />
+        </section>
+      )}
+
+      <section aria-labelledby="history">
+        <SectionTitle id="history">{mb.history}</SectionTitle>
+        <div className="flex flex-wrap gap-2">
+          <ModalButton
+            size="lg"
+            label={<HistoryLabel text={mb.histBills} count={bills.length} limit={15} />}
+            title={mb.bills}
+            description={fmt(mb.latest, { n: bills.length })}
+          >
+            <div className="divide-y divide-line">
               {bills.map((b) => (
-                <div key={b.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <div key={b.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span>
                     <span className="block font-medium">
                       {b.lotto} <span className="font-normal text-ink-3">{b.label}</span>
@@ -145,14 +266,18 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
                 </div>
               ))}
               {bills.length === 0 && <p className="px-4 py-6 text-center text-sm text-ink-3">{mb.noBills}</p>}
-            </Card>
-          </section>
-
-          <section aria-labelledby="tx">
-            <SectionTitle id="tx">{mb.tx}</SectionTitle>
-            <Card className="divide-y divide-line">
+            </div>
+          </ModalButton>
+          <ModalButton
+            size="lg"
+            label={<HistoryLabel text={mb.histTx} count={tx.length} limit={20} />}
+            title={mb.tx}
+            description={fmt(mb.latest, { n: tx.length })}
+          >
+            <div className="divide-y divide-line">
+              {tx.length === 0 && <p className="py-6 text-center text-sm text-ink-3">{mb.noTx}</p>}
               {tx.map((t) => (
-                <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <div key={t.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span>
                     <span className="block font-medium">
                       {d.lotto.tx[t.type as keyof typeof d.lotto.tx] ?? t.type}
@@ -165,16 +290,20 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
                       {t.note && STAFF_NOTE_TYPES.has(t.type) && ` · ${t.note}`}
                       {t.ref && <span className="tnum"> · {t.ref}</span>}
                     </span>
+                    <span className="block text-xs text-ink-2">{fmt(mb.txBy, { name: actorName(txActor(t.type, t.actor_id, t.staff)) })}</span>
                   </span>
                   <Money satang={t.amount} sign className={t.amount > 0 ? "font-semibold text-success" : "font-semibold"} />
                 </div>
               ))}
-            </Card>
-          </section>
-
-          <section aria-labelledby="points">
-            <SectionTitle id="points">{mb.pointsHistory}</SectionTitle>
-            <Card className="overflow-x-auto">
+            </div>
+          </ModalButton>
+          <ModalButton
+            size="lg"
+            label={<HistoryLabel text={mb.histPoints} count={data.pointMoves.length} limit={50} />}
+            title={mb.pointsHistory}
+            description={fmt(mb.latest, { n: data.pointMoves.length })}
+          >
+            <div className="overflow-x-auto">
               {data.pointMoves.length === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-ink-3">{mb.noPointMoves}</p>
               ) : (
@@ -211,14 +340,17 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
                   </tbody>
                 </table>
               )}
-            </Card>
-          </section>
-
-          <section aria-labelledby="member-games">
-            <SectionTitle id="member-games">{d.admin.content.games.memberGames}</SectionTitle>
-            <Card className="divide-y divide-line">
+            </div>
+          </ModalButton>
+          <ModalButton
+            size="lg"
+            label={<HistoryLabel text={mb.histGames} count={data.games.length} limit={20} />}
+            title={d.admin.content.games.memberGames}
+            description={fmt(mb.latest, { n: data.games.length })}
+          >
+            <div className="divide-y divide-line">
               {data.games.map((g) => (
-                <div key={g.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <div key={g.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{g.game}</span>
                     <span className="block text-xs text-ink-3">
@@ -234,12 +366,15 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
                 </div>
               ))}
               {data.games.length === 0 && <p className="px-4 py-6 text-center text-sm text-ink-3">{d.admin.content.games.noMemberGames}</p>}
-            </Card>
-          </section>
-
-          <section aria-labelledby="adjustments">
-            <SectionTitle id="adjustments">{mb.adjustHistory}</SectionTitle>
-            <Card className="overflow-x-auto">
+            </div>
+          </ModalButton>
+          <ModalButton
+            size="lg"
+            label={<HistoryLabel text={mb.histAdjust} count={adjustments.length} limit={50} />}
+            title={mb.adjustHistory}
+            description={fmt(mb.latest, { n: adjustments.length })}
+          >
+            <div className="overflow-x-auto">
               {adjustments.length === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-ink-3">{mb.noAdjustments}</p>
               ) : (
@@ -270,68 +405,20 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
                   </tbody>
                 </table>
               )}
-            </Card>
-          </section>
+            </div>
+          </ModalButton>
         </div>
+      </section>
+    </>
+  );
+}
 
-        <aside className="flex flex-col gap-4">
-          <Card className="p-5 text-sm">
-            <h2 className="mb-2 font-semibold">{mb.payout}</h2>
-            <p>{bankName(user.bank_code, d)}</p>
-            <p className="tnum font-semibold tracking-[0.04em]">{user.bank_account ?? "-"}</p>
-            <p className="text-ink-2">{user.bank_name}</p>
-            {upline && (
-              <p className="mt-3 text-ink-2">
-                {mb.upline}{" "}
-                <Link href={`/members/${upline.id}`} className="font-semibold text-brand hover:underline">
-                  {upline.name} ({upline.phone})
-                </Link>
-              </p>
-            )}
-            {user.turnover_required > 0 && (
-              <p className="mt-3 text-warning">
-                {mb.turnoverLeft} <Money satang={user.turnover_required} className="font-semibold" />
-              </p>
-            )}
-          </Card>
-          {!closed && (
-            <Card className="p-5">
-              <MemberActions
-                userId={user.id}
-                status={user.status}
-                balance={user.balance}
-                pointRule={data.pointRule}
-                canAdjust={data.can.adjust}
-                canManage={data.can.manage}
-              />
-            </Card>
-          )}
-          {data.can.points && !closed && (
-            <Card className="p-5">
-              <MemberPointsForm userId={user.id} points={data.points} />
-            </Card>
-          )}
-          {data.can.edit && !closed && (
-            <Card className="p-5">
-              <MemberEditForm
-                userId={user.id}
-                showContact={data.can.contact}
-                current={{ name: user.name, phone: user.phone, bankCode: user.bank_code, bankAccount: user.bank_account, bankName: user.bank_name }}
-              />
-            </Card>
-          )}
-          {data.can.block && !closed && (
-            <Card className="p-5">
-              <MemberBlockForm userId={user.id} />
-            </Card>
-          )}
-          {data.can.close && (
-            <Card className="p-5">
-              <MemberCloseForm userId={user.id} closed={closed} />
-            </Card>
-          )}
-        </aside>
-      </div>
+/** A history button's label: the name and how many rows were loaded ("20+" when the list is full). */
+function HistoryLabel({ text, count, limit }: { text: string; count: number; limit: number }) {
+  return (
+    <>
+      {text}
+      <span className="tnum rounded-full bg-panel px-2 text-xs text-ink-2">{count >= limit ? `${limit}+` : count}</span>
     </>
   );
 }

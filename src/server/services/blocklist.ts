@@ -167,6 +167,23 @@ export async function removeBlock(id: number, reason: string, actor: Actor, now 
   return { ok: true };
 }
 
+/** How many members besides `userId` each entry also blocks, so staff see who else a lift would free. */
+export async function othersBlocked(entries: BlockRow[], userId: number): Promise<Map<number, number>> {
+  const counts = await Promise.all(entries.map(async (b) => [b.id, (await membersMatching(asEntry(b))).filter((m) => m !== userId).length] as const));
+  return new Map(counts);
+}
+
+/** Lift several blocks with one reason. Entries someone else has already lifted are passed over. */
+export async function removeBlocks(ids: number[], reason: string, actor: Actor, now = Date.now()): Promise<{ ok: true; removed: number } | { ok: false; error: BlockError }> {
+  let removed = 0;
+  for (const id of new Set(ids)) {
+    const r = await removeBlock(id, reason, actor, now);
+    if (r.ok) removed++;
+    else if (r.error !== "notFound") return r;
+  }
+  return removed > 0 ? { ok: true, removed } : { ok: false, error: "notFound" };
+}
+
 /** Block a member by their own details (from the member page): any of account, phone, and name. */
 export async function blockMember(
   userId: number,

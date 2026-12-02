@@ -18,7 +18,8 @@ export type WhatsNewKey =
   | "staffPortrait" | "portraits" | "avatarConfirm" | "avatarButton" | "logoutConfirm"
   | "staffDelete" | "staffListAvatar" | "gameLogo" | "memberGameLogo"
   | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync" | "lineConnect" | "lineRecord" | "lineChats"
-  | "gameCallbackUrl" | "gameSyncRetry" | "gameArchive" | "memberGameUser";
+  | "gameCallbackUrl" | "gameSyncRetry" | "gameArchive" | "memberGameUser"
+  | "memberList" | "memberPage" | "memberAdjust" | "memberTxActor" | "memberUnblock" | "memberDanger";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -39,6 +40,12 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-03",
     items: [
+      { key: "memberList", area: "admin", kind: "changed", link: { href: "/members", need: "members.view" } },
+      { key: "memberPage", area: "admin", kind: "changed" },
+      { key: "memberAdjust", area: "admin", kind: "changed" },
+      { key: "memberTxActor", area: "admin", kind: "added" },
+      { key: "memberUnblock", area: "admin", kind: "added" },
+      { key: "memberDanger", area: "admin", kind: "changed" },
       { key: "memberGameUser", area: "admin", kind: "added" },
       { key: "gameArchive", area: "admin", kind: "changed" },
       { key: "gameCallbackUrl", area: "admin", kind: "added" },

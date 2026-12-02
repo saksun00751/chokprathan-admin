@@ -9,7 +9,7 @@ import { createGroup, deleteGroup, listGroups, moveGroup, updateGroup } from "@/
 import { guessProblem, wheelProblem, type ActivitySettings } from "@/domain/activities";
 import { isBlockKind } from "@/domain/blocklist";
 import { BANKS } from "@/domain/banks";
-import { addBlock, blockMember, removeBlock, type BlockError } from "@/server/services/blocklist";
+import { addBlock, blockMember, removeBlock, type BlockError, removeBlocks } from "@/server/services/blocklist";
 import type { Dict } from "@/i18n/dictionaries";
 import { fmt } from "@/i18n/format";
 import { serverI18n } from "@/i18n/server";
@@ -1213,6 +1213,15 @@ export async function removeBlockAction(id: number, reason: string): Promise<Act
   if ("refusal" in g) return g.refusal;
   if (!isId(id)) return { ok: false, error: g.e.admin.blockNotFound };
   const r = await removeBlock(id, String(reason ?? ""), { id: g.viewer.id, ip: g.ip });
+  return r.ok ? done(g.e.admin.blockRemoved) : { ok: false, error: blockMessage(g.e, r.error) };
+}
+
+/** Lift the blocks staff picked on a member's page, with one reason. Needs members.block. */
+export async function removeBlocksAction(ids: number[], reason: string): Promise<ActionResult> {
+  const g = await gate("members.block");
+  if ("refusal" in g) return g.refusal;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 50 || !ids.every(isId)) return { ok: false, error: g.e.admin.blockNotFound };
+  const r = await removeBlocks(ids, String(reason ?? ""), { id: g.viewer.id, ip: g.ip });
   return r.ok ? done(g.e.admin.blockRemoved) : { ok: false, error: blockMessage(g.e, r.error) };
 }
 

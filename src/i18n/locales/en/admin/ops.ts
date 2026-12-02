@@ -109,6 +109,12 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      memberList: "New member list: status tabs, row numbers, sorting, pages with a size choice, and badges for blocked members or money owed",
+      memberPage: "New member page: clearer details, with each history opened from its own button",
+      memberAdjust: "Add or deduct credit and points in one box, with quick amounts and the balance before and after",
+      memberTxActor: "A member's transactions show who made each one",
+      memberUnblock: "Unblock from the member page, choosing which entries to lift",
+      memberDanger: "Member page: password reset has its own button; suspend and close sit in a danger zone",
       memberLottos: "Lotteries from the old system, in Thai, international, stock and daily groups",
       memberNames: "Lottery names follow the chosen language",
       memberYiki: "Yiki results have a table per lottery, and the betting page names each Yiki lottery",

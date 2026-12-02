@@ -7,9 +7,10 @@ import { useConfirm } from "@/components/admin/confirm";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/i18n/client";
+import { fmt } from "@/i18n/format";
 import { bankName } from "@/i18n/labels";
 import type { AnyActionResult } from "@/lib/action";
-import { addBlockAction, blockMemberAction, removeBlockAction } from "@/server/actions/admin";
+import { addBlockAction, blockMemberAction, removeBlockAction, removeBlocksAction } from "@/server/actions/admin";
 
 const box = "h-10 rounded-control border border-line-strong bg-surface px-3";
 
@@ -229,6 +230,89 @@ export function MemberBlockForm({ userId }: { userId: number }) {
       />
       <Button type="submit" size="sm" variant="dangerGhost" loading={pending} className="self-start border border-line">
         {m.blockSubmit}
+      </Button>
+    </form>
+  );
+}
+
+/** From the member page: lift the blocks this member matches. All are ticked; one reason covers them. */
+export function MemberUnblockForm({
+  blocks,
+  suspended,
+}: {
+  blocks: { id: number; kind: BlockKind; value: string; detail: string; others: number }[];
+  /** the account is also suspended, which lifting a block does not undo */
+  suspended: boolean;
+}) {
+  const { t } = useI18n();
+  const m = t.admin.content.member;
+  const bl = t.admin.people.blocklist;
+  const k = t.admin.shell.confirm;
+  const ask = useConfirm();
+  const { pending, run } = useRun();
+  // Kept as the ones unticked, so the list stays right when it reloads.
+  const [kept, setKept] = useState<Set<number>>(new Set());
+  const [reason, setReason] = useState("");
+  const picked = blocks.filter((b) => !kept.has(b.id));
+  const shared = picked.reduce((n, b) => n + b.others, 0);
+  const toggle = (id: number) =>
+    setKept((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const ready = picked.length > 0 && reason.trim().length >= 3;
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!ready) return;
+        const answer = await ask({
+          title: k.unblock,
+          details: [
+            ...picked.map((b): [string, string] => [bl.kinds[b.kind], b.value]),
+            [bl.reason, reason.trim()],
+          ],
+          note: shared > 0 ? `${k.unblockNote} ${m.unblockShared}` : k.unblockNote,
+          confirmLabel: m.unblockShort,
+        });
+        if (answer.ok)
+          run(
+            () =>
+              removeBlocksAction(
+                picked.map((b) => b.id),
+                reason,
+              ),
+            () => setReason(""),
+          );
+      }}
+    >
+      <p className="text-sm text-ink-2">{m.unblockHint}</p>
+      <ul className="divide-y divide-line rounded-control border border-line">
+        {blocks.map((b) => (
+          <li key={b.id}>
+            <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm">
+              <input type="checkbox" checked={!kept.has(b.id)} onChange={() => toggle(b.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]" />
+              <span className="min-w-0">
+                <span className="block font-medium break-words">
+                  {bl.kinds[b.kind]}: <span className="tnum">{b.value}</span>
+                </span>
+                <span className="block text-xs break-words text-ink-2">{b.detail}</span>
+                {b.others > 0 && <span className="mt-1 block text-xs font-medium text-warning">{fmt(m.unblockOthers, { n: b.others })}</span>}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {suspended && <p className="rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">{m.unblockSuspended}</p>}
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="text-xs text-ink-3">{k.unblockReason}</span>
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={m.reasonHint} maxLength={255} className={box} />
+      </label>
+      <Button type="submit" loading={pending} disabled={!ready} className="self-end">
+        {fmt(m.unblockMany, { n: picked.length })}
       </Button>
     </form>
   );

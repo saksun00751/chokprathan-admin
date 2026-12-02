@@ -18,8 +18,6 @@ import { fmt } from "@/i18n/format";
 import type { AnyActionResult } from "@/lib/action";
 import type { RewardSettings, SiteSettings, WalletSettings } from "@/server/catalog";
 import {
-  adjustBalanceAction,
-  adjustPointsAction,
   createVoucherAction,
   deleteNewsAction,
   resetMemberPasswordAction,
@@ -37,7 +35,7 @@ import {
 
 const box = "h-10 rounded-control border border-line-strong bg-surface px-3";
 
-function useRun() {
+export function useRun() {
   const done = useI18n().t.admin.content.done;
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -54,196 +52,67 @@ function useRun() {
 
 /* ---------- members ---------- */
 
-export function MemberActions({
-  userId,
-  status,
-  balance,
-  pointRule,
-  canAdjust = true,
-  canManage = true,
-}: {
-  userId: number;
-  status: string;
-  /** current main balance in satang, to show before → after in the confirmation */
-  balance?: number;
-  /** the points rule, to show what a credit top-up earns */
-  pointRule?: PointRule;
-  canAdjust?: boolean;
-  canManage?: boolean;
-}) {
+/** Password reset (members.manage). */
+export function MemberPasswordForm({ userId }: { userId: number }) {
   const { t } = useI18n();
   const m = t.admin.content.member;
   const k = t.admin.shell.confirm;
   const ask = useConfirm();
   const { pending, run } = useRun();
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
   const [password, setPassword] = useState("");
-  if (!canAdjust && !canManage) return <p className="text-sm text-ink-3">{m.readOnly}</p>;
-  return (
-    <div className="flex flex-col gap-5">
-      {canAdjust && (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const satang = toSatang(amount);
-            // Invalid input goes straight to the server, which explains what is wrong.
-            if (satang !== null && satang !== 0) {
-              const answer = await ask({
-                title: satang > 0 ? k.adjustAdd : k.adjustDeduct,
-                tone: satang < 0 ? "danger" : "default",
-                details: [
-                  [k.amount, money(satang, true)],
-                  ...(balance !== undefined ? ([[k.balance, `${money(balance)} → ${money(balance + satang)}`]] as [string, string][]) : []),
-                  // Back-office top-ups earn points like a deposit.
-                  ...(pointRule && pointsFor(satang, pointRule) > 0
-                    ? ([[k.pointsEarn, `+${pointsFor(satang, pointRule).toLocaleString("en-US")}`]] as [string, string][])
-                    : []),
-                  [k.reason, note.trim() || "-"],
-                ],
-                note: k.adjustNote,
-              });
-              if (!answer.ok) return;
-            }
-            run(
-              () => adjustBalanceAction(userId, Number(amount.replace(/,/g, "")), note),
-              () => {
-                setAmount("");
-                setNote("");
-              },
-            );
-          }}
-        >
-          <p className="text-sm font-semibold">{m.adjust}</p>
-          <div className="flex gap-2">
-            <input
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^\d.-]/g, ""))}
-              placeholder={m.amountPlaceholder}
-              inputMode="decimal"
-              className={`${box} tnum w-36 text-right`}
-              aria-label={m.amount}
-            />
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={m.reasonPlaceholder}
-              className={`${box} min-w-0 flex-1`}
-              aria-label={m.reason}
-            />
-          </div>
-          <Button type="submit" size="sm" loading={pending} className="self-start">
-            {m.saveAdjust}
-          </Button>
-        </form>
-      )}
-      {canManage && (
-        <>
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!(await ask({ title: k.resetPassword, note: k.resetPasswordNote })).ok) return;
-              run(
-                () => resetMemberPasswordAction(userId, password),
-                () => setPassword(""),
-              );
-            }}
-          >
-            <p className="text-sm font-semibold">{m.resetPassword}</p>
-            <div className="flex gap-2">
-              <input
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={m.passwordPlaceholder}
-                className={`${box} min-w-0 flex-1`}
-                aria-label={m.newPassword}
-              />
-              <Button type="submit" size="sm" variant="secondary" className="h-10" loading={pending}>
-                {m.setPassword}
-              </Button>
-            </div>
-          </form>
-          <Button
-            variant={status === "active" ? "dangerGhost" : "secondary"}
-            className="self-start border border-line"
-            loading={pending}
-            onClick={async () => {
-              const suspend = status === "active";
-              if (!(await ask(suspend ? { title: k.suspend, note: k.suspendNote, tone: "danger" } : { title: k.activate })).ok) return;
-              run(() => setMemberStatusAction(userId, suspend ? "suspended" : "active"));
-            }}
-          >
-            {status === "active" ? m.suspend : m.activate}
-          </Button>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Add or deduct a member's points (members.points), with a reason and a confirmation. */
-export function MemberPointsForm({ userId, points }: { userId: number; points: number }) {
-  const { t } = useI18n();
-  const m = t.admin.content.member;
-  const k = t.admin.shell.confirm;
-  const ask = useConfirm();
-  const { pending, run } = useRun();
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const n = (v: number) => v.toLocaleString("en-US");
   return (
     <form
       className="flex flex-col gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        const delta = Number(amount);
-        // Anything that is not a whole number goes straight to the server, which explains what is wrong.
-        if (Number.isInteger(delta) && delta !== 0) {
-          const answer = await ask({
-            title: delta > 0 ? k.pointsAdd : k.pointsDeduct,
-            tone: delta < 0 ? "danger" : "default",
-            details: [
-              [k.points, `${delta > 0 ? "+" : ""}${n(delta)}`],
-              [k.pointsBalance, `${n(points)} → ${n(points + delta)}`],
-              [k.reason, note.trim() || "-"],
-            ],
-            note: k.pointsNote,
-          });
-          if (!answer.ok) return;
-        }
+        if (!(await ask({ title: k.resetPassword, note: k.resetPasswordNote })).ok) return;
         run(
-          () => adjustPointsAction(userId, delta, note),
-          () => {
-            setAmount("");
-            setNote("");
-          },
+          () => resetMemberPasswordAction(userId, password),
+          () => setPassword(""),
         );
       }}
     >
-      <p className="text-sm font-semibold">{m.adjustPoints}</p>
       <div className="flex gap-2">
         <input
-          value={amount}
-          onChange={(e) => setAmount(e.target.value.replace(/[^\d-]/g, ""))}
-          placeholder={m.pointsPlaceholder}
-          inputMode="numeric"
-          className={`${box} tnum w-36 text-right`}
-          aria-label={k.points}
-        />
-        <input
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder={m.reasonPlaceholder}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={m.passwordPlaceholder}
           className={`${box} min-w-0 flex-1`}
-          aria-label={m.reason}
+          aria-label={m.newPassword}
         />
+        <Button type="submit" size="sm" variant="secondary" className="h-10" loading={pending}>
+          {m.setPassword}
+        </Button>
       </div>
-      <Button type="submit" size="sm" variant="secondary" loading={pending} className="self-start">
-        {m.savePoints}
-      </Button>
     </form>
+  );
+}
+
+/** Suspend or activate the account (members.manage). */
+export function MemberStatusForm({ userId, status }: { userId: number; status: string }) {
+  const { t } = useI18n();
+  const m = t.admin.content.member;
+  const k = t.admin.shell.confirm;
+  const ask = useConfirm();
+  const { pending, run } = useRun();
+  const suspend = status === "active";
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold">{suspend ? m.suspend : m.activate}</p>
+      {suspend && <p className="text-xs text-ink-2">{k.suspendNote}</p>}
+      <Button
+        size="sm"
+        variant={suspend ? "dangerGhost" : "secondary"}
+        className="self-start border border-line-strong bg-surface"
+        loading={pending}
+        onClick={async () => {
+          if (!(await ask(suspend ? { title: k.suspend, note: k.suspendNote, tone: "danger" } : { title: k.activate })).ok) return;
+          run(() => setMemberStatusAction(userId, suspend ? "suspended" : "active"));
+        }}
+      >
+        {suspend ? m.suspend : m.activate}
+      </Button>
+    </div>
   );
 }
 
