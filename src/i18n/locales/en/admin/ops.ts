@@ -140,6 +140,8 @@ export const ops: typeof th = {
       gameLogoBulk: "Games page: upload several logos at once",
       mobileMenu: "Small screens: the menu opens from the ☰ button at the top left, replacing the sideways menu bar",
       gameSync: "Games page: see the AMB connection and sync the game list",
+      gameCallbackUrl: "Games page: shows the callback URL to copy into AMB",
+      gameSyncRetry: "Game sync: while no games can be fetched, the system retries once an hour",
       lineConnect: "Owners: a page to link a LINE account by QR",
       lineRecord: "Connect LINE: choose whose messages are recorded",
       lineChats: "Customer chats: read the recorded messages",

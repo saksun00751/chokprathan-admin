@@ -10,9 +10,15 @@ vi.mock("@/server/amb", async (original) => ({
   ambGames: amb.games,
 }));
 
+const day = 86_400_000;
+const hour = 3_600_000;
+
 test("a sync is due without a successful one in 24 hours", () => {
-  const day = 86_400_000;
   expect([syncDue(null, day), syncDue(1, day), syncDue(1, day + 1)]).toEqual([true, false, true]);
+});
+
+test("after an attempt that brought no games, the next one waits an hour", () => {
+  expect([syncDue(null, hour, 1), syncDue(null, hour + 1, 1), syncDue(1, day + 1, day)]).toEqual([false, true, false]);
 });
 
 // Needs a disposable database that already holds the member app's tables (through migration 18).

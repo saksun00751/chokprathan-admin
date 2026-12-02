@@ -14,6 +14,9 @@ const namesOf = (g: AmbGame) => {
   return out.th || out.en || out.cn ? json.str(out) : null;
 };
 
+/** The system_status row holding when the catalog was last asked for. */
+const ATTEMPT = "games_sync";
+
 /** Replace one product's games with what the aggregator lists now. */
 async function storeGames(productId: string, games: AmbGame[], now: number) {
   const group = groupOf(productId, games[0]?.type ?? games[0]?.category);
@@ -45,6 +48,12 @@ export interface SyncResult {
 
 /** Pull the products and games this agent may offer. Products staff switched off stay off. */
 export async function syncCatalog(now = Date.now()): Promise<SyncResult> {
+  // Written before calling out, so a sync that fails is also remembered (and by every instance).
+  await run(
+    "INSERT INTO system_status (name, `value`, updated_at) VALUES (?, '', ?) ON DUPLICATE KEY UPDATE updated_at = VALUES(updated_at)",
+    ATTEMPT,
+    now,
+  );
   const ids = await ambProducts();
   // An empty list would switch every product off: treat it as a failed answer.
   if (ids.length === 0) throw new AmbError("AMB returned no products");
@@ -82,8 +91,11 @@ export async function syncCatalog(now = Date.now()): Promise<SyncResult> {
 export const runSync = (now = Date.now()) => withLock("chokprathan:games-sync", () => syncCatalog(now));
 
 const EVERY = 24 * 60 * 60_000;
+/** While no sync succeeds, the scheduler leaves this long between attempts (the button is not held back). */
+const RETRY_EVERY = 60 * 60_000;
 const CHECK_EVERY = 10 * 60_000;
-export const syncDue = (last: number | null, now: number) => last === null || now - last >= EVERY;
+export const syncDue = (last: number | null, now: number, tried: number | null = null) =>
+  (last === null || now - last >= EVERY) && (tried === null || now - tried >= RETRY_EVERY);
 
 const state = ((globalThis as unknown as { __chokprathanGameSync?: { checked: number } }).__chokprathanGameSync ??= { checked: 0 });
 
@@ -93,7 +105,9 @@ export async function syncIfDue(now = Date.now()) {
   state.checked = now;
   try {
     const row = await tolerateMissingTable(() => q1<{ t: number | null }>("SELECT MAX(synced_at) AS t FROM game_products"), null);
-    if (row === null || !syncDue(row?.t ? Number(row.t) : null, now)) return;
+    if (row === null) return;
+    const attempt = await q1<{ updated_at: number }>("SELECT updated_at FROM system_status WHERE name = ?", ATTEMPT);
+    if (!syncDue(row?.t ? Number(row.t) : null, now, attempt ? Number(attempt.updated_at) : null)) return;
     await runSync(now);
   } catch (error) {
     console.error("[scheduler] game catalog sync failed:", error instanceof Error ? error.message : error);

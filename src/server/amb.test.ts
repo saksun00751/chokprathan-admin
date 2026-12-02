@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ambGames, ambLogin, ambProducts, ambReady, ambStatus } from "./amb";
+import { ambCallbackUrl, ambGames, ambLogin, ambProducts, ambReady, ambStatus } from "./amb";
 
 const KEY = "secret-key-123";
 const fetch = vi.fn();
@@ -44,6 +44,20 @@ describe("AMB client", () => {
     expect(String(error)).toContain("HTTP 401");
     expect(String(error)).not.toContain(KEY);
     expect(String(error)).not.toContain("Invalid");
+  });
+
+  test("keeps the aggregator's request id for support, and only a well formed one", async () => {
+    fetch.mockResolvedValueOnce(Response.json({ reqId: "bcf4a1d9-2374-460d", code: 401, message: KEY }, { status: 401 }));
+    expect(String(await ambGames("PGSOFT").catch((e: Error) => e))).toContain("reqId bcf4a1d9-2374-460d");
+    fetch.mockResolvedValueOnce(Response.json({ reqId: `x ${KEY}`, code: 401 }, { status: 401 }));
+    expect(String(await ambGames("PGSOFT").catch((e: Error) => e))).not.toContain("reqId");
+    fetch.mockResolvedValueOnce(Response.json({ reqId: KEY, code: 401 }, { status: 401 }));
+    expect(String(await ambGames("PGSOFT").catch((e: Error) => e))).not.toContain(KEY);
+  });
+
+  test("gives the callback URL of the member site", () => {
+    expect(ambCallbackUrl("https://example.com/")).toBe("https://example.com/api/amb");
+    expect([ambCallbackUrl(""), ambCallbackUrl(undefined), ambCallbackUrl("not a url"), ambCallbackUrl("ftp://x")]).toEqual([null, null, null, null]);
   });
 
   test("accepts only an https game URL", async () => {

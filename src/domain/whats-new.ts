@@ -17,7 +17,8 @@ export type WhatsNewKey =
   | "resultEntry" | "menu" | "branding" | "imageCompress" | "profile" | "avatarMenu"
   | "staffPortrait" | "portraits" | "avatarConfirm" | "avatarButton" | "logoutConfirm"
   | "staffDelete" | "staffListAvatar" | "gameLogo" | "memberGameLogo"
-  | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync" | "lineConnect" | "lineRecord" | "lineChats";
+  | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync" | "lineConnect" | "lineRecord" | "lineChats"
+  | "gameCallbackUrl" | "gameSyncRetry";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -38,6 +39,8 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-03",
     items: [
+      { key: "gameCallbackUrl", area: "admin", kind: "added" },
+      { key: "gameSyncRetry", area: "admin", kind: "changed" },
       { key: "lineConnect", area: "admin", kind: "added" },
       { key: "lineRecord", area: "admin", kind: "added" },
       { key: "lineChats", area: "admin", kind: "added", link: { href: "/chats", need: "chats.view" } },

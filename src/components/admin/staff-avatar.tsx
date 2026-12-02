@@ -14,8 +14,8 @@ import face11 from "./avatars/face-11.webp";
 
 /*
  * The office portraits of the avatar picker. Eleven are WebP files, imported so the build puts them
- * under /_next/static (the standalone deploy copies that folder, not `public/`). The rest are plain
- * SVG on a 64×64 grid. Fixed colours: they are pictures, not themed UI.
+ * under /_next/static. The rest are plain SVG
+ * on a 64×64 grid. Fixed colours: they are pictures, not themed UI.
  */
 
 const FACES = {

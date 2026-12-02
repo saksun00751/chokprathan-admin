@@ -24,7 +24,7 @@ import { getRound, phaseOf, toRound, type RoundPhase, type RoundRow } from "@/se
 import { pointsOf } from "@/server/services/points";
 import { gameHistory } from "@/server/data/game-history";
 import { listGameProducts } from "@/server/services/game-products";
-import { ambStatus } from "@/server/amb";
+import { ambCallbackUrl, ambStatus } from "@/server/amb";
 import { blockedAmong, blocksFor, listBlocks, type BlockRow } from "@/server/services/blocklist";
 import { isBlockKind, type Identity } from "@/domain/blocklist";
 import { getSetting, getSettings } from "@/server/services/settings";
@@ -714,6 +714,7 @@ export async function getAdminGames() {
   const products = listed?.rows ?? null;
   return {
     connection: ambStatus(),
+    callbackUrl: ambCallbackUrl(process.env.MEMBER_SITE_URL),
     logosReady: listed?.logos ?? false,
     ready: products !== null,
     lastSync: products?.reduce<number | null>((m, p) => (p.synced_at && (!m || p.synced_at > m) ? p.synced_at : m), null) ?? null,

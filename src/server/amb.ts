@@ -37,6 +37,16 @@ export function ambStatus() {
   return { ready: ambReady(), host, prefix: c.prefix, currency: c.currency };
 }
 
+/** What to register as the callback URL in the aggregator's back office: the member site's /api/amb. */
+export function ambCallbackUrl(site: string | undefined): string | null {
+  try {
+    const u = new URL((site ?? "").trim());
+    return u.protocol === "https:" || u.protocol === "http:" ? `${u.origin}${u.pathname.replace(/\/+$/, "")}/api/amb` : null;
+  } catch {
+    return null;
+  }
+}
+
 export class AmbError extends Error {}
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
@@ -58,9 +68,13 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   } catch (error) {
     throw new AmbError(`AMB ${path.split("?")[0]} unreachable: ${error instanceof Error ? error.name : "error"}`);
   }
-  const json = (await res.json().catch(() => null)) as { code?: number; data?: unknown } | null;
-  // Only the status codes go into the error: the body of a 401 contains the API key.
-  if (!res.ok || !json || json.code !== 0) throw new AmbError(`AMB ${path.split("?")[0]} failed: HTTP ${res.status}, code ${json?.code ?? "-"}`);
+  const json = (await res.json().catch(() => null)) as { code?: number; data?: unknown; reqId?: unknown } | null;
+  // Only the status codes and the request id (AMB support asks for it) go into the error: the body of
+  // a 401 contains the API key.
+  if (!res.ok || !json || json.code !== 0) {
+    const id = typeof json?.reqId === "string" && /^[A-Za-z0-9-]{1,64}$/.test(json.reqId) && !json.reqId.includes(c.key) ? `, reqId ${json.reqId}` : "";
+    throw new AmbError(`AMB ${path.split("?")[0]} failed: HTTP ${res.status}, code ${json?.code ?? "-"}${id}`);
+  }
   return json.data as T;
 }
 

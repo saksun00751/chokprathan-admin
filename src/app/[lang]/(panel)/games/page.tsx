@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { GameTable } from "@/components/admin/game-table";
 import { GameSyncButton } from "@/components/admin/games-admin";
 import { Table, Td, Th } from "@/components/admin/ui";
+import { CopyButton } from "@/components/ui/action-button";
 import { Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { GAME_GROUPS } from "@/domain/game-products";
 import { fmt, formatDateTime } from "@/i18n/format";
@@ -42,6 +43,15 @@ async function GamesBody() {
           </p>
         </div>
         <GameSyncButton ready={data.connection.ready} />
+        {data.callbackUrl && (
+          <div className="flex w-full flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
+            <div className="mr-auto min-w-0">
+              <p className="text-ink-3">{ga.callbackUrl}</p>
+              <p className="break-all font-mono">{data.callbackUrl}</p>
+            </div>
+            <CopyButton text={data.callbackUrl} />
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="game-products">
