@@ -276,6 +276,7 @@ export const content: typeof th = {
     shortfallsHint: "When a provider reverses a payout the member already spent, the site takes what's there. What's left is listed here to follow up.",
     noShortfalls: "Nothing outstanding",
     notReady: "Games aren't ready yet: restart the server or run migrate to update the database.",
+    gameUser: "Game username",
     memberGames: "Latest games",
     noMemberGames: "Hasn't played any games",
   },

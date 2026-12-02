@@ -140,6 +140,7 @@ export const ops: typeof th = {
       gameLogoBulk: "Games page: upload several logos at once",
       mobileMenu: "Small screens: the menu opens from the ☰ button at the top left, replacing the sideways menu bar",
       gameSync: "Games page: see the AMB connection and sync the game list",
+      memberGameUser: "Member page: shows the game username with a copy button",
       gameArchive: "Game history: the back office and member site show the last 90 days; older records move to an archive",
       gameCallbackUrl: "Games page: shows the callback URL to copy into AMB",
       gameSyncRetry: "Game sync: while no games can be fetched, the system retries once an hour",

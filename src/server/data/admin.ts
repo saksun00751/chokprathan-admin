@@ -23,8 +23,9 @@ import { roundHasBills } from "@/server/services/round-configs";
 import { getRound, phaseOf, toRound, type RoundPhase, type RoundRow } from "@/server/services/rounds";
 import { pointsOf } from "@/server/services/points";
 import { gameHistory } from "@/server/data/game-history";
+import { ambUsername } from "@/domain/game-products";
 import { listGameProducts } from "@/server/services/game-products";
-import { ambCallbackUrl, ambStatus } from "@/server/amb";
+import { ambCallbackUrl, ambPrefix, ambStatus } from "@/server/amb";
 import { blockedAmong, blocksFor, listBlocks, type BlockRow } from "@/server/services/blocklist";
 import { isBlockKind, type Identity } from "@/domain/blocklist";
 import { getSetting, getSettings } from "@/server/services/settings";
@@ -341,6 +342,8 @@ export async function getMember(userId: number) {
     pointMoves: points.moves.map((m) => ({ ...m, before: Number(m.balance_after) - Number(m.amount) })),
     pointRule,
     games,
+    /** the name this member plays under at the game aggregator */
+    gameUser: ambUsername(ambPrefix(), user.id),
     debts,
     /** active blocklist entries this member matches; phone and account shown only to members.contact */
     blocks: blocks.map((b) => ({

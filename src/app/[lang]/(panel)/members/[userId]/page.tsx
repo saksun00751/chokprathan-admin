@@ -5,6 +5,7 @@ import { MemberActions, MemberCloseForm, MemberEditForm, MemberPointsForm } from
 import { MemberBlockForm, UnblockButton } from "@/components/admin/blocklist";
 import { DebtList } from "@/components/admin/debt-list";
 import { Figure } from "@/components/admin/ui";
+import { CopyButton } from "@/components/ui/action-button";
 import { Badge, Card, Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { BILL_TONE, type BillStatus } from "@/domain/labels";
 import { formatBaht } from "@/core/rules/money";
@@ -49,6 +50,11 @@ async function MemberBody({ params }: Pick<PageProps<"/[lang]/members/[userId]">
         }
         description={fmt(mb.summary, { phone: user.phone ?? "-", date: formatDate(user.created_at, lang, "long"), ref: user.ref_code })}
       />
+      <p className="mb-6 flex flex-wrap items-center gap-3 text-sm">
+        <span className="text-ink-3">{d.admin.content.games.gameUser}</span>
+        <span className="font-mono font-semibold">{data.gameUser}</span>
+        <CopyButton text={data.gameUser} />
+      </p>
       {closed && (
         <p role="status" className="mb-6 rounded-card border border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
           {fmt(mb.closedBanner, {
