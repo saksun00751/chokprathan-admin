@@ -48,7 +48,7 @@ async function navState(): Promise<NavState | null> {
   // Until the password is changed (or 2-step sign-in set up, when required) only the security page opens.
   if (viewer.mustChangePassword || (await needsTotpSetup(viewer))) return { allowed: ["/security"], badges: { finance: 0, results: 0 } };
   const allowed = NAV_GROUPS.flatMap((g) => g.items)
-    .filter((i) => i.need === null || can(viewer, i.need) || (i.also?.some((p) => can(viewer, p)) ?? false))
+    .filter((i) => (!i.ownerOnly || viewer.isOwner) && (i.need === null || can(viewer, i.need) || (i.also?.some((p) => can(viewer, p)) ?? false)))
     .map((i) => i.href);
   const wantFinance = can(viewer, "finance.view");
   const wantResults = can(viewer, "rounds.result");

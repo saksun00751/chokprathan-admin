@@ -17,7 +17,7 @@ export type WhatsNewKey =
   | "resultEntry" | "menu" | "branding" | "imageCompress" | "profile" | "avatarMenu"
   | "staffPortrait" | "portraits" | "avatarConfirm" | "avatarButton" | "logoutConfirm"
   | "staffDelete" | "staffListAvatar" | "gameLogo" | "memberGameLogo"
-  | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync";
+  | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync" | "lineConnect" | "lineRecord" | "lineChats";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -35,6 +35,14 @@ export interface Release {
 
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
+  {
+    day: "2026-12-03",
+    items: [
+      { key: "lineConnect", area: "admin", kind: "added" },
+      { key: "lineRecord", area: "admin", kind: "added" },
+      { key: "lineChats", area: "admin", kind: "added", link: { href: "/chats", need: "chats.view" } },
+    ],
+  },
   {
     day: "2026-11-30",
     items: [

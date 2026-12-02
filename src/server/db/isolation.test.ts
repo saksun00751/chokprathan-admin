@@ -32,6 +32,10 @@ const ADMIN_OWNED = [
   "employee_auth_log",
   "schema_migrations_admin",
   "audit_log",
+  "line_connection",
+  "line_session",
+  "line_contacts",
+  "line_messages",
 ];
 
 describe.skipIf(!memberUrl || !adminUrl)("database user isolation", () => {

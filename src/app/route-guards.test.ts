@@ -106,6 +106,16 @@ describe("back-office route guards (static)", () => {
     expect(bad).toEqual([]);
   });
 
+  it("every LINE action checks for an owner before anything else", () => {
+    const source = read(join(SRC, "server", "actions", "line.ts"));
+    const gate = source.slice(source.indexOf("async function gate("), source.indexOf("\n}\n", source.indexOf("async function gate(")));
+    expect(gate).toMatch(/\bemployeeFor\(/);
+    expect(gate).toMatch(/\bisOwner\b/);
+    const actions = exportedAsyncFunctions(source);
+    expect(actions.size).toBe(5);
+    expect([...actions].filter(([, body]) => body.match(/await (\w+)\(/)?.[1] !== "gate").map(([name]) => name)).toEqual([]);
+  });
+
   it("panel route handlers check the permission", () => {
     const routes = walk(PANEL).filter((f) => f.endsWith("route.ts"));
     expect(routes.length).toBeGreaterThan(0);

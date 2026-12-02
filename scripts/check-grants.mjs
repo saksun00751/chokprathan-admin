@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = "'chok_admin'@'%'";
 const MEMBER = "'chok_member'@'%'";
-const isAdminOwned = (t) => t.startsWith("employee_") || t === "audit_log" || t === "schema_migrations_admin";
+const isAdminOwned = (t) => t.startsWith("employee_") || t.startsWith("line_") || t === "audit_log" || t === "schema_migrations_admin";
 
 /** Verbs the source uses but production never reaches, so they are deliberately not granted. */
 const UNREACHABLE = {

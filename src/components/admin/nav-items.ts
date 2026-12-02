@@ -15,6 +15,8 @@ import {
   History,
   Images,
   Landmark,
+  Link2,
+  MessageSquareText,
   LayoutDashboard,
   Newspaper,
   Package,
@@ -38,6 +40,8 @@ type ItemKey =
   | "resultHistory"
   | "bills"
   | "risk"
+  | "line"
+  | "chats"
   | "lottos"
   | "packages"
   | "games"
@@ -58,9 +62,9 @@ type ItemKey =
   | "staff"
   | "audit";
 /** `also`: other permissions that each open the item on their own. */
-export type Item = { href: string; key: ItemKey; icon: LucideIcon; need: Permission | null; also?: Permission[]; badge?: "finance" | "results" };
+export type Item = { href: string; key: ItemKey; icon: LucideIcon; need: Permission | null; also?: Permission[]; ownerOnly?: boolean; badge?: "finance" | "results" };
 
-/** The back-office menu; labels come from the admin dictionary. `need: null` items are open to every staff member. */
+/** The back-office menu; labels come from the admin dictionary. `need: null` items are open to every staff member; `ownerOnly` items only to owners. */
 export const NAV_GROUPS: { key: "overview" | "finance" | "lotto" | "lottoSettings" | "games" | "members" | "marketing" | "system"; items: Item[] }[] = [
   {
     key: "overview",
@@ -105,6 +109,7 @@ export const NAV_GROUPS: { key: "overview" | "finance" | "lotto" | "lottoSetting
     items: [
       { href: "/members", key: "members", icon: Users, need: "members.view" },
       { href: "/blocklist", key: "blocklist", icon: Ban, need: "members.block" },
+      { href: "/chats", key: "chats", icon: MessageSquareText, need: "chats.view" },
       { href: "/referrals", key: "referrals", icon: Share2, need: "members.view" },
     ],
   },
@@ -124,6 +129,7 @@ export const NAV_GROUPS: { key: "overview" | "finance" | "lotto" | "lottoSetting
       { href: "/branding", key: "branding", icon: AppWindow, need: "settings.manage" },
       { href: "/settings", key: "settings", icon: Settings, need: "settings.manage" },
       { href: "/staff", key: "staff", icon: UserCog, need: "staff.manage" },
+      { href: "/line", key: "line", icon: Link2, need: "staff.manage", ownerOnly: true },
       { href: "/audit", key: "audit", icon: ScrollText, need: "audit.view" },
     ],
   },

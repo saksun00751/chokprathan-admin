@@ -11,6 +11,7 @@ export async function register() {
   }
   const { migrate } = await import("@/server/db/migrate");
   const { startScheduler } = await import("@/server/services/scheduler");
+  const { startLine } = await import("@/server/line/service");
   const { ensureMongoIndexes, mongoConfigured } = await import("@/server/mongo");
   try {
     if (process.env.DB_AUTO_MIGRATE !== "false") {
@@ -19,6 +20,7 @@ export async function register() {
       if (mongoConfigured()) await ensureMongoIndexes((line) => console.info(line)).catch((error) => console.error("[startup] mongo indexes:", error instanceof Error ? error.message : error));
     }
     startScheduler();
+    startLine();
   } catch (error) {
     console.error("[startup] database not ready:", error instanceof Error ? error.message : error);
   }

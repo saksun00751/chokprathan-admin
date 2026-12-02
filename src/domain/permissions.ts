@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   { id: "members.delete", group: "members" },
   { id: "members.points", group: "members" },
   { id: "members.block", group: "members" },
+  { id: "chats.view", group: "members" },
 
   { id: "finance.view", group: "finance" },
   { id: "finance.deposit", group: "finance" },

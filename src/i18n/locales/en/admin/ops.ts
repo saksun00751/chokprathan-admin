@@ -140,6 +140,9 @@ export const ops: typeof th = {
       gameLogoBulk: "Games page: upload several logos at once",
       mobileMenu: "Small screens: the menu opens from the ☰ button at the top left, replacing the sideways menu bar",
       gameSync: "Games page: see the AMB connection and sync the game list",
+      lineConnect: "Owners: a page to link a LINE account by QR",
+      lineRecord: "Connect LINE: choose whose messages are recorded",
+      lineChats: "Customer chats: read the recorded messages",
     },
   },
   rounds: {

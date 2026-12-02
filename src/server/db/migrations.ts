@@ -107,10 +107,92 @@ export const MIGRATIONS: Migration[] = [
     name: "employee deletion",
     statements: ["ALTER TABLE employees ADD COLUMN IF NOT EXISTS deleted_at BIGINT NULL"],
   },
+  {
+    // The linked LINE account: one row of state shared by the back office and the worker, and the
+    // library's session (encrypted).
+    version: 4,
+    name: "line connection",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS line_connection (
+        id TINYINT NOT NULL PRIMARY KEY,
+        wanted TINYINT(1) NOT NULL DEFAULT 0,
+        status VARCHAR(16) NOT NULL DEFAULT 'disconnected',
+        requested_at BIGINT NOT NULL DEFAULT 0,
+        qr_url VARCHAR(1000) NULL,
+        pincode VARCHAR(12) NULL,
+        display_name VARCHAR(100) NULL,
+        error VARCHAR(20) NULL,
+        worker_seen_at BIGINT NULL
+      ) ${T}`,
+      `CREATE TABLE IF NOT EXISTS line_session (
+        name VARCHAR(190) NOT NULL PRIMARY KEY,
+        value MEDIUMTEXT NOT NULL
+      ) ${T}`,
+    ],
+  },
+  {
+    // Friends of the linked account, who of them is recorded, and the messages received from those.
+    version: 5,
+    name: "line chats",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS line_contacts (
+        mid VARCHAR(40) NOT NULL PRIMARY KEY,
+        name VARCHAR(100) NOT NULL DEFAULT '',
+        friend TINYINT(1) NOT NULL DEFAULT 0,
+        recorded TINYINT(1) NOT NULL DEFAULT 0,
+        updated_at BIGINT NOT NULL
+      ) ${T}`,
+      `CREATE TABLE IF NOT EXISTS line_messages (
+        message_id VARCHAR(32) NOT NULL PRIMARY KEY,
+        mid VARCHAR(40) NOT NULL,
+        type VARCHAR(16) NOT NULL,
+        text TEXT NULL,
+        sent_at BIGINT NOT NULL,
+        unsent_at BIGINT NULL,
+        created_at BIGINT NOT NULL,
+        KEY line_messages_chat (mid, sent_at),
+        KEY line_messages_sent (sent_at)
+      ) ${T}`,
+    ],
+  },
+  {
+    // Only chosen people are kept (and, for their name, those whose messages are still stored).
+    version: 6,
+    name: "line contacts chosen only",
+    statements: [
+      "DELETE FROM line_contacts WHERE recorded = 0 AND NOT EXISTS (SELECT 1 FROM line_messages m WHERE m.mid = line_contacts.mid)",
+      "ALTER TABLE line_contacts DROP COLUMN IF EXISTS friend",
+    ],
+  },
+  {
+    // The friend list is read from LINE only when the owner asks for it.
+    version: 7,
+    name: "line contacts on demand",
+    statements: ["ALTER TABLE line_connection ADD COLUMN IF NOT EXISTS contacts_asked_at BIGINT NOT NULL DEFAULT 0"],
+  },
+  {
+    // The message as received, as JSON, so nothing about it is lost to the columns above.
+    version: 8,
+    name: "line message json",
+    statements: ["ALTER TABLE line_messages ADD COLUMN IF NOT EXISTS raw MEDIUMTEXT NULL AFTER text"],
+  },
+  {
+    // Cards saved before their summary was shown.
+    version: 9,
+    name: "line card summaries",
+    statements: [
+      `UPDATE line_messages SET text = LEFT(JSON_VALUE(raw, '$.contentMetadata.ALT_TEXT'), 10000)
+       WHERE type IN ('FLEX', 'RICH') AND text IS NULL AND raw IS NOT NULL`,
+    ],
+  },
 ];
 
 /** Every table this app creates, children first (tests truncate and drop in this order). */
 export const APP_TABLES = [
+  "line_messages",
+  "line_contacts",
+  "line_session",
+  "line_connection",
   "employee_auth_log",
   "employee_login_attempts",
   "employee_login_challenges",

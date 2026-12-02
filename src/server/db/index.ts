@@ -230,14 +230,21 @@ export async function pinned<T>(fn: () => Promise<T>): Promise<T> {
 /** Run fn outside any transaction context (timers started from a request must not inherit it). */
 export const outsideTx = <T,>(fn: () => T): T => context.exit(fn);
 
-/** A named server-wide lock held on one dedicated connection for the duration of fn. */
-export async function withLock<T>(name: string, fn: () => Promise<T>, waitSeconds = 0): Promise<{ ran: true; value: T } | { ran: false }> {
+/**
+ * A named server-wide lock held on one dedicated connection for the duration of fn. Long-running work
+ * can ask `held()` whether the lock is still ours: it is gone when that connection drops.
+ */
+export async function withLock<T>(name: string, fn: (held: () => Promise<boolean>) => Promise<T>, waitSeconds = 0): Promise<{ ran: true; value: T } | { ran: false }> {
   const conn = await pool().getConnection();
   try {
     const [rows] = await conn.query("SELECT GET_LOCK(?, ?) AS got", [name, waitSeconds]);
     if ((rows as { got: number | null }[])[0]?.got !== 1) return { ran: false };
+    const held = async () => {
+      const [mine] = await conn.query("SELECT IS_USED_LOCK(?) = CONNECTION_ID() AS mine", [name]).catch(() => [[]]);
+      return (mine as { mine: number | null }[])[0]?.mine === 1;
+    };
     try {
-      return { ran: true, value: await context.exit(fn) };
+      return { ran: true, value: await context.exit(() => fn(held)) };
     } finally {
       await conn.query("SELECT RELEASE_LOCK(?)", [name]).catch(() => {});
     }
