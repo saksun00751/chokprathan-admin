@@ -24,7 +24,7 @@ export type WhatsNewKey =
   | "memberGameTiles" | "memberGameTab" | "memberOpenBrowser" | "memberGameLanguage"
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
-  | "memberHomeTidy";
+  | "memberHomeTidy" | "memberCheckinCards";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -45,6 +45,7 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-03",
     items: [
+      { key: "memberCheckinCards", area: "member", kind: "changed" },
       { key: "memberHomeTidy", area: "member", kind: "changed" },
       { key: "memberShop", area: "member", kind: "added" },
       { key: "shopSettings", area: "admin", kind: "added", link: { href: "/activities", need: "promotions.manage" } },
