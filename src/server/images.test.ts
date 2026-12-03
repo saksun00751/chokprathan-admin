@@ -55,6 +55,7 @@ describe("compressImage", () => {
     ["icon", 400, 400, "tooSmall"],
     ["icon", 600, 512, "notSquare"],
     ["share", 500, 300, "tooSmall"],
+    ["gameIcon", 63, 100, "tooSmall"],
     ["gameLogo", 63, 100, "tooSmall"],
     ["gameLogo", 100, 63, "tooSmall"],
   ] as const)("refuses a %s of %i×%i", async (profile, w, h, reason) => {

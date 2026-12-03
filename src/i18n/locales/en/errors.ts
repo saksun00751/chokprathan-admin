@@ -257,6 +257,9 @@ export const errors: typeof th = {
     logoSaved: "Logo saved: {width}×{height} px, {kb} KB",
     logoRemoved: "Logo removed",
     logoNotReady: "Logos aren't available yet: update the member site's database first.",
+    iconSaved: "Icon saved: {width}×{height} px, {kb} KB",
+    iconRemoved: "Icon removed",
+    iconNotReady: "Icons aren't available yet: update the member site's database first.",
   },
   admin: {
     resultPaid: "Winnings paid",

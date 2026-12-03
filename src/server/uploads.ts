@@ -2,7 +2,9 @@ import "server-only";
 import { errorsT } from "@/i18n/server";
 import { randomBytes } from "node:crypto";
 import { detectImageType, IMAGE_MIME } from "@/domain/banner";
+import { isIconName } from "@/domain/game-icon";
 import { q1, run } from "@/server/db";
+import { readGameIcon } from "@/server/game-icons";
 import { compressImage, type ImageProfile } from "@/server/images";
 import { getFirst, gridStore, putWithFallback, removeAll, type MediaFile, type MediaKind, type MediaStore } from "@/server/media-store";
 import { MEDIA_BUCKET, mongoDb } from "@/server/mongo";
@@ -71,6 +73,10 @@ const HOT_LIMIT = 32 * 1024 * 1024;
 
 export async function readImage(name: string): Promise<Cached | null> {
   if (!NAME.test(name)) return null;
+  if (isIconName(name)) {
+    const bytes = await readGameIcon(name);
+    return bytes ? { bytes, type: IMAGE_MIME.webp, kind: "banner", ownerId: null } : null;
+  }
   const cached = hot.get(name);
   if (cached) return cached;
   const found: MediaFile | null = await getFirst(await stores(), name);

@@ -9,7 +9,7 @@ import { MAX_LOGO_BYTES, type AdminProduct } from "@/domain/game-admin";
 import { useI18n } from "@/i18n/client";
 import { fmt } from "@/i18n/format";
 import type { ActionResult } from "@/lib/action";
-import { setGameLogoAction, setGameProductAction, syncGamesAction } from "@/server/actions/admin";
+import { setGameIconAction, setGameLogoAction, setGameProductAction, syncGamesAction } from "@/server/actions/admin";
 
 function useSave() {
   const toast = useToast();
@@ -54,14 +54,18 @@ export function GameSwitch({ product }: { product: AdminProduct }) {
   );
 }
 
-/** A provider's logo: the picture itself uploads a new one, which is saved at once. */
-export function GameLogoCell({ id, name, logo }: { id: string; name: string; logo: string | null }) {
+/** A provider's logo or icon: the picture itself uploads a new one, which is saved at once. */
+export function GameImageCell({ picture, id, name, file }: { picture: "logo" | "icon"; id: string; name: string; file: string | null }) {
   const ga = useI18n().t.admin.content.games;
   const ask = useConfirm();
   const toast = useToast();
   const { pending, save } = useSave();
   const input = useRef<HTMLInputElement>(null);
-  const label = `${logo ? ga.logoChange : ga.logoUpload} ${name}`;
+  const w =
+    picture === "icon"
+      ? { col: ga.iconCol, upload: ga.iconUpload, change: ga.iconChange, remove: ga.iconRemove, confirm: ga.iconRemoveConfirm, action: setGameIconAction, size: "size-11" }
+      : { col: ga.logoCol, upload: ga.logoUpload, change: ga.logoChange, remove: ga.logoRemove, confirm: ga.logoRemoveConfirm, action: setGameLogoAction, size: "h-11 w-20" };
+  const label = `${file ? w.change : w.upload} ${name}`;
   return (
     <div className="flex items-center gap-1">
       <button
@@ -69,29 +73,29 @@ export function GameLogoCell({ id, name, logo }: { id: string; name: string; log
         disabled={pending}
         aria-busy={pending || undefined}
         aria-label={label}
-        title={logo ? ga.logoChange : ga.logoUpload}
+        title={file ? w.change : w.upload}
         onClick={() => input.current?.click()}
-        className={`grid h-11 w-20 shrink-0 grid-rows-1 place-items-center overflow-hidden rounded-control p-1 disabled:opacity-50 ${
-          logo ? "bg-ink hover:opacity-80" : "border border-dashed border-line-strong text-brand hover:bg-panel"
+        className={`grid ${w.size} shrink-0 grid-rows-1 place-items-center overflow-hidden rounded-control p-1 disabled:opacity-50 ${
+          file ? "bg-ink hover:opacity-80" : "border border-dashed border-line-strong text-brand hover:bg-panel"
         }`}
       >
-        {logo ? (
+        {file ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/media/${logo}`} alt="" className="size-full min-h-0 object-contain" />
+          <img src={`/media/${file}`} alt="" className="size-full min-h-0 object-contain" />
         ) : (
           <Upload className="size-4" aria-hidden="true" />
         )}
       </button>
-      {logo && (
+      {file && (
         <Button
           variant="dangerGhost"
           size="iconSm"
           disabled={pending}
-          aria-label={`${ga.logoRemove} ${name}`}
-          title={ga.logoRemove}
+          aria-label={`${w.remove} ${name}`}
+          title={w.remove}
           onClick={async () => {
-            const answer = await ask({ title: ga.logoRemoveConfirm, tone: "danger", details: [[ga.productCol, name]], confirmLabel: ga.logoRemove });
-            if (answer.ok) save(() => setGameLogoAction(id, null), ga.logoCol);
+            const answer = await ask({ title: w.confirm, tone: "danger", details: [[ga.productCol, name]], confirmLabel: w.remove });
+            if (answer.ok) save(() => w.action(id, null), w.col);
           }}
         >
           <Trash2 className="size-4" aria-hidden="true" />
@@ -112,7 +116,7 @@ export function GameLogoCell({ id, name, logo }: { id: string; name: string; log
           if (picked.size > MAX_LOGO_BYTES) return toast.error(ga.logoTooBig);
           const form = new FormData();
           form.set("image", picked);
-          save(() => setGameLogoAction(id, form), ga.logoCol);
+          save(() => w.action(id, form), w.col);
         }}
       />
     </div>

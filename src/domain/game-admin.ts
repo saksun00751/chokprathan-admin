@@ -9,6 +9,7 @@ export interface AdminProduct {
   available: boolean;
   games: number;
   logo: string | null;
+  icon: string | null;
 }
 
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -17,7 +18,7 @@ export const MAX_BULK_PRODUCTS = 500;
 
 export const isProductId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v);
 
-export const STATUS_FILTERS = ["on", "off", "nologo", "unavailable"] as const;
+export const STATUS_FILTERS = ["on", "off", "nologo", "noicon", "unavailable"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
 export interface ProductFilter {
   query: string;
@@ -33,6 +34,7 @@ const HAS_STATUS: Record<StatusFilter, (p: AdminProduct) => boolean> = {
   on: (p) => p.available && p.enabled,
   off: (p) => p.available && !p.enabled,
   nologo: (p) => !p.logo,
+  noicon: (p) => !p.icon,
   unavailable: (p) => !p.available,
 };
 
@@ -64,8 +66,8 @@ export interface LogoMatch<F extends LogoFile = LogoFile> {
 const EXTENSION = /\.(png|jpe?g|webp)$/i;
 const MIME = new Set(["", "image/png", "image/jpeg", "image/webp"]);
 
-/** Each file names its provider: "PGSOFT.png" is the logo of PGSOFT. */
-export function matchLogoFiles<F extends LogoFile>(files: readonly F[], products: readonly AdminProduct[]): LogoMatch<F>[] {
+/** Each file names its provider: "PGSOFT.png" is the logo (or icon) of PGSOFT. */
+export function matchLogoFiles<F extends LogoFile>(files: readonly F[], products: readonly AdminProduct[], picture: "logo" | "icon" = "logo"): LogoMatch<F>[] {
   const byId = new Map(products.map((p) => [p.id.toLowerCase(), p]));
   const named = files.map((file) => {
     const image = EXTENSION.test(file.name) && MIME.has(file.type);
@@ -85,7 +87,7 @@ export function matchLogoFiles<F extends LogoFile>(files: readonly F[], products
           ? "unknown"
           : count.get(product.id)! > 1
             ? "duplicate"
-            : product.logo
+            : product[picture]
               ? "replace"
               : "new",
   }));

@@ -3,7 +3,8 @@ import { q, q1, run, tolerateMissingColumn, tolerateMissingTable, tx } from "@/s
 
 /**
  * Game providers as the back office sees them. The member app owns the table and syncs it; staff
- * only switch providers on and off and set their logos. `logo` arrives with member migration 18.
+ * only switch providers on and off and set their pictures. `logo` arrives with member migration 18,
+ * `icon` with migration 20.
  */
 
 export interface GameProductRow {
@@ -16,35 +17,43 @@ export interface GameProductRow {
   games: number;
   synced_at: number | null;
   logo: string | null;
+  icon: string | null;
 }
 
-const select = (logo: "logo" | "NULL AS logo") =>
-  q<GameProductRow>(`SELECT product_id, name, grp, sort, enabled, available, games, synced_at, ${logo} FROM game_products ORDER BY grp, sort, name`);
+export type GamePicture = "logo" | "icon";
 
-/** null: no game tables yet. `logos: false`: the logo column is not there yet. */
-export function listGameProducts(): Promise<{ rows: GameProductRow[]; logos: boolean } | null> {
+const select = (pictures: "logo, icon" | "logo, NULL AS icon" | "NULL AS logo, NULL AS icon") =>
+  q<GameProductRow>(`SELECT product_id, name, grp, sort, enabled, available, games, synced_at, ${pictures} FROM game_products ORDER BY grp, sort, name`);
+
+/** null: no game tables yet. `logos` / `icons` false: that column is not there yet. */
+export function listGameProducts(): Promise<{ rows: GameProductRow[]; logos: boolean; icons: boolean } | null> {
   return tolerateMissingTable(async () => {
-    const rows = await tolerateMissingColumn(() => select("logo"), null);
-    return rows ? { rows, logos: true } : { rows: await select("NULL AS logo"), logos: false };
+    const both = await tolerateMissingColumn(() => select("logo, icon"), null);
+    if (both) return { rows: both, logos: true, icons: true };
+    const logos = await tolerateMissingColumn(() => select("logo, NULL AS icon"), null);
+    if (logos) return { rows: logos, logos: true, icons: false };
+    return { rows: await select("NULL AS logo, NULL AS icon"), logos: false, icons: false };
   }, null);
 }
 
-type Found = { status: "ok"; logo: string | null } | { status: "notFound" } | { status: "notReady" };
+type Found = { status: "ok"; file: string | null } | { status: "notFound" } | { status: "notReady" };
 
-export function findGameLogo(productId: string): Promise<Found> {
+/** `picture` is one of two column names, never anything a request sent. */
+export function findGamePicture(productId: string, picture: GamePicture): Promise<Found> {
   const notReady: Found = { status: "notReady" };
+  const column = picture === "icon" ? "icon" : "logo";
   return tolerateMissingTable(
     () =>
       tolerateMissingColumn<Found>(async () => {
-        const row = await q1<{ logo: string | null }>("SELECT logo FROM game_products WHERE product_id = ?", productId);
-        return row ? { status: "ok", logo: row.logo } : { status: "notFound" };
+        const row = await q1<{ file: string | null }>(`SELECT ${column} AS file FROM game_products WHERE product_id = ?`, productId);
+        return row ? { status: "ok", file: row.file } : { status: "notFound" };
       }, notReady),
     notReady,
   );
 }
 
-export async function writeGameLogo(productId: string, logo: string | null) {
-  await run("UPDATE game_products SET logo = ? WHERE product_id = ?", logo, productId);
+export async function writeGamePicture(productId: string, picture: GamePicture, file: string | null) {
+  await run(`UPDATE game_products SET ${picture === "icon" ? "icon" : "logo"} = ? WHERE product_id = ?`, file, productId);
 }
 
 /** Switch many providers at once. Only offered ones that are not already so; returns their ids. */

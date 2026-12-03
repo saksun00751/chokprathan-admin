@@ -19,7 +19,8 @@ export type WhatsNewKey =
   | "staffDelete" | "staffListAvatar" | "gameLogo" | "memberGameLogo"
   | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync" | "lineConnect" | "lineRecord" | "lineChats"
   | "gameCallbackUrl" | "gameSyncRetry" | "gameArchive" | "memberGameUser"
-  | "memberList" | "memberPage" | "memberAdjust" | "memberTxActor" | "memberUnblock" | "memberDanger";
+  | "memberList" | "memberPage" | "memberAdjust" | "memberTxActor" | "memberUnblock" | "memberDanger"
+  | "memberGameLobby" | "memberGameIcon" | "gameIcon" | "gameIconBulk";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -40,6 +41,10 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-03",
     items: [
+      { key: "memberGameLobby", area: "member", kind: "changed" },
+      { key: "memberGameIcon", area: "member", kind: "added" },
+      { key: "gameIcon", area: "admin", kind: "added", link: { href: "/games", need: "games.manage" } },
+      { key: "gameIconBulk", area: "admin", kind: "added", link: { href: "/games", need: "games.manage" } },
       { key: "memberList", area: "admin", kind: "changed", link: { href: "/members", need: "members.view" } },
       { key: "memberPage", area: "admin", kind: "changed" },
       { key: "memberAdjust", area: "admin", kind: "changed" },

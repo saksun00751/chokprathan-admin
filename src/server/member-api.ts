@@ -26,6 +26,7 @@ export interface ProviderPayload {
   enabled: boolean;
   available: boolean;
   logo: string | null;
+  icon: string | null;
 }
 
 export const providerPayload = (rows: GameProductRow[]): ProviderPayload[] =>
@@ -38,5 +39,6 @@ export const providerPayload = (rows: GameProductRow[]): ProviderPayload[] =>
       enabled: r.enabled === 1,
       available: r.available === 1,
       logo: r.logo,
+      icon: r.icon,
     }))
     .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));

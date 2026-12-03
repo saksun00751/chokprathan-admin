@@ -44,6 +44,9 @@ next-env.d.ts
 # local database
 /data
 
+# provider icons saved by the back office (back this folder up)
+/uploads/
+
 # script
 /scripts
 

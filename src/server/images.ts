@@ -20,6 +20,8 @@ export const IMAGE_PROFILES = {
   // PNG: some chat apps show no preview for a WebP share image.
   share: { box: [1200, 630], format: "png", quality: 90, min: [600, 315] },
   gameLogo: { box: [320, 160], format: "webp", quality: 90, min: [64, 64] },
+  // Not forced square: some provider icons are a pixel off.
+  gameIcon: { box: [256, 256], format: "webp", quality: 90, min: [64, 64] },
 } as const satisfies Record<string, Profile>;
 
 export type ImageProfile = keyof typeof IMAGE_PROFILES;

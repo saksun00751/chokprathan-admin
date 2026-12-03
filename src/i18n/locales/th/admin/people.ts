@@ -339,6 +339,7 @@ export const people = {
       "games.sync": "ซิงค์รายการเกม",
       "games.product": "เปิด/ปิดค่ายเกม",
       "games.logo": "แก้โลโก้ค่ายเกม",
+      "games.icon": "แก้ไอคอนค่ายเกม",
       "deposit.reject": "ปฏิเสธฝาก",
       "withdraw.approve": "อนุมัติถอน",
       "withdraw.reject": "ปฏิเสธถอน",

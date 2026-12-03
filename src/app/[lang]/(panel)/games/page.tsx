@@ -59,7 +59,7 @@ async function GamesBody() {
         {data.products.length === 0 ? (
           <p className="rounded-card border border-line bg-surface px-4 py-6 text-center text-sm text-ink-3">{ga.noProducts}</p>
         ) : (
-          <GameTable products={data.products} groups={groups} logos={data.logosReady} />
+          <GameTable products={data.products} groups={groups} logos={data.logosReady} icons={data.iconsReady} />
         )}
       </section>
 

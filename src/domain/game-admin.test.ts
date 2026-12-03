@@ -9,6 +9,7 @@ const p = (id: string, over: Partial<AdminProduct> = {}): AdminProduct => ({
   available: true,
   games: 1,
   logo: null,
+  icon: null,
   ...over,
 });
 const list = [
@@ -32,6 +33,7 @@ describe("filterProducts", () => {
     expect(ids({ status: "unavailable" })).toEqual(["GONE"]);
   });
   test("finds providers with no logo", () => expect(ids({ status: "nologo" })).toEqual(["SEXY", "NEWGRP", "GONE"]));
+  test("finds providers with no icon", () => expect(ids({ status: "noicon" })).toEqual(["PGSOFT", "SEXY", "NEWGRP", "GONE"]));
   test("combines filters", () => expect(ids({ status: "nologo", group: "casino", query: "se" })).toEqual(["SEXY"]));
 });
 
@@ -44,6 +46,10 @@ describe("matchLogoFiles", () => {
       ["SEXY", "new"],
       ["PGSOFT", "replace"],
     ]);
+  });
+  test("judges new or replace by the picture being uploaded", () => {
+    expect(matchLogoFiles([file("pgsoft.png")], list, "icon")[0].status).toBe("new");
+    expect(matchLogoFiles([file("sexy.png")], [p("SEXY", { icon: "icon-sexy-0a1b2c3d.webp" })], "icon")[0].status).toBe("replace");
   });
   test("skips unknown names, including a product's display name", () => expect(match(file("PG Soft.png"))).toEqual([[null, "unknown"]]));
   test("skips every file when two name the same product", () => {

@@ -257,6 +257,9 @@ export const errors: typeof th = {
     logoSaved: "လိုဂို သိမ်းပြီး {width}×{height} px၊ {kb} KB",
     logoRemoved: "လိုဂို ဖျက်ပြီး",
     logoNotReady: "လိုဂို မထည့်နိုင်သေးပါ- အဖွဲ့ဝင်ဆိုက်၏ ဒေတာဘေ့စ်ကို အရင် အပ်ဒိတ်လုပ်ပါ။",
+    iconSaved: "အိုင်ကွန် သိမ်းပြီး {width}×{height} px, {kb} KB",
+    iconRemoved: "အိုင်ကွန် ဖျက်ပြီး",
+    iconNotReady: "အိုင်ကွန် မထည့်နိုင်သေးပါ - အဖွဲ့ဝင်ဆိုက်၏ ဒေတာဘေ့စ်ကို ဦးစွာ အပ်ဒိတ်လုပ်ပါ",
   },
   admin: {
     resultPaid: "ဆုငွေ ပေးပြီးပါပြီ",

@@ -109,6 +109,10 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      memberGameLobby: "Games page: providers in sections by category, with search, the ones with most games first, and none without games",
+      memberGameIcon: "Games page: provider cards show an icon, or the logo when there is none",
+      gameIcon: "Games page: upload a provider icon, separate from its logo",
+      gameIconBulk: "Games page: upload several icons at once",
       memberList: "New member list: status tabs, row numbers, sorting, pages with a size choice, and badges for blocked members or money owed",
       memberPage: "New member page: clearer details, with each history opened from its own button",
       memberAdjust: "Add or deduct credit and points in one box, with quick amounts and the balance before and after",

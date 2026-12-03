@@ -341,6 +341,7 @@ export const people: typeof th = {
       "games.sync": "Sync games",
       "games.product": "Turn provider on/off",
       "games.logo": "Changed a provider's logo",
+      "games.icon": "Changed a provider's icon",
       "deposit.reject": "Rejected deposit",
       "withdraw.approve": "Approved withdrawal",
       "withdraw.reject": "Rejected withdrawal",

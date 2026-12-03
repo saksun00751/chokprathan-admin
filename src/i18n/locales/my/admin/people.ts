@@ -342,6 +342,7 @@ export const people: typeof th = {
       "games.sync": "ဂိမ်းစာရင်း ချိန်ကိုက်ခြင်း",
       "games.product": "ဂိမ်းကုမ္ပဏီ ဖွင့်/ပိတ်",
       "games.logo": "ဂိမ်းကုမ္ပဏီ လိုဂို ပြင်ခဲ့",
+      "games.icon": "ဂိမ်းကုမ္ပဏီ အိုင်ကွန် ပြင်ခဲ့",
       "withdraw.approve": "ငွေထုတ် အတည်ပြုခဲ့",
       "withdraw.reject": "ငွေထုတ် ငြင်းပယ်ခဲ့",
       "promotion.create": "ပရိုမိုးရှင်း ထည့်ခဲ့",

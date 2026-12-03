@@ -7,7 +7,7 @@ const { GET } = await import("./route");
 
 const KEY = "k".repeat(32);
 const call = (authorization?: string) => GET(new Request("http://x/api/v1/game-providers", { headers: authorization ? { authorization } : {} }));
-const row = { product_id: "PGSOFT", name: "PG Soft", grp: "slot", sort: 0, enabled: 1, available: 1, games: 1, synced_at: 1, logo: null };
+const row = { product_id: "PGSOFT", name: "PG Soft", grp: "slot", sort: 0, enabled: 1, available: 1, games: 1, synced_at: 1, logo: null, icon: null };
 
 describe("GET /api/v1/game-providers", () => {
   beforeEach(() => {
@@ -22,7 +22,7 @@ describe("GET /api/v1/game-providers", () => {
   test("answers the key holder, never to be cached", async () => {
     const r = await call(`Bearer ${KEY}`);
     expect([r.status, r.headers.get("cache-control")]).toEqual([200, "no-store"]);
-    expect(await r.json()).toEqual({ providers: [{ id: "PGSOFT", name: "PG Soft", group: "slot", sort: 0, enabled: true, available: true, logo: null }] });
+    expect(await r.json()).toEqual({ providers: [{ id: "PGSOFT", name: "PG Soft", group: "slot", sort: 0, enabled: true, available: true, logo: null, icon: null }] });
   });
 
   test("refuses others without reading anything", async () => {

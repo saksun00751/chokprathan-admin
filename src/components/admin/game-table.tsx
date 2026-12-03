@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useConfirm } from "@/components/admin/confirm";
 import { GameLogoBulk } from "@/components/admin/game-logo-bulk";
-import { GameLogoCell, GameSwitch } from "@/components/admin/games-admin";
+import { GameImageCell, GameSwitch } from "@/components/admin/games-admin";
 import { Table, Td, Th } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
@@ -20,7 +20,7 @@ const FIELD = "h-11 rounded-control border border-line-strong bg-surface px-3 te
 const CHECK = "size-5 accent-[var(--color-brand)] disabled:opacity-40";
 
 /** Every provider in one list: filter it, tick some, and switch them together. */
-export function GameTable({ products, groups, logos }: { products: AdminProduct[]; groups: Record<GameGroup, string>; logos: boolean }) {
+export function GameTable({ products, groups, logos, icons }: { products: AdminProduct[]; groups: Record<GameGroup, string>; logos: boolean; icons: boolean }) {
   const { t } = useI18n();
   const ga = t.admin.content.games;
   const k = t.admin.shell.confirm;
@@ -70,7 +70,7 @@ export function GameTable({ products, groups, logos }: { products: AdminProduct[
     });
   };
 
-  const statusName: Record<StatusFilter, string> = { on: ga.on, off: ga.off, nologo: ga.statusNoLogo, unavailable: ga.notOffered };
+  const statusName: Record<StatusFilter, string> = { on: ga.on, off: ga.off, nologo: ga.statusNoLogo, noicon: ga.statusNoIcon, unavailable: ga.notOffered };
 
   return (
     <div className="flex flex-col gap-3">
@@ -93,7 +93,7 @@ export function GameTable({ products, groups, logos }: { products: AdminProduct[
         </select>
         <select aria-label={ga.state} value={filter.status} onChange={(e) => set({ status: e.target.value as StatusFilter | "" })} className={FIELD}>
           <option value="">{ga.allStatuses}</option>
-          {STATUS_FILTERS.filter((s) => logos || s !== "nologo").map((s) => (
+          {STATUS_FILTERS.filter((s) => (logos || s !== "nologo") && (icons || s !== "noicon")).map((s) => (
             <option key={s} value={s}>
               {statusName[s]}
             </option>
@@ -103,12 +103,14 @@ export function GameTable({ products, groups, logos }: { products: AdminProduct[
           {fmt(ga.filterCount, { shown: shown.length, total: products.length })}
         </span>
         {logos && (
-          <span className="sm:ml-auto">
-            <GameLogoBulk products={products} />
+          <span className="flex flex-wrap gap-2 sm:ml-auto">
+            <GameLogoBulk products={products} picture="logo" />
+            {icons && <GameLogoBulk products={products} picture="icon" />}
           </span>
         )}
       </div>
       <p className="text-xs text-ink-3">{logos ? ga.logoHint : ga.logoNotReady}</p>
+      {logos && <p className="-mt-2 text-xs text-ink-3">{icons ? ga.iconHint : ga.iconNotReady}</p>}
 
       {/* Below the page header (h-14) on wide screens; on phones the header is taller, so it scrolls away. */}
       <div className="z-20 flex flex-wrap items-center gap-2 rounded-card bg-ink px-4 py-2.5 text-white lg:sticky lg:top-14">
@@ -124,7 +126,7 @@ export function GameTable({ products, groups, logos }: { products: AdminProduct[
         </Button>
       </div>
 
-      <Table minWidth={logos ? 760 : 620}>
+      <Table minWidth={icons ? 880 : logos ? 760 : 620}>
         <thead>
           <tr>
             <Th align="center">
@@ -138,6 +140,7 @@ export function GameTable({ products, groups, logos }: { products: AdminProduct[
               />
             </Th>
             {logos && <Th>{ga.logoCol}</Th>}
+            {icons && <Th>{ga.iconCol}</Th>}
             <Th>{ga.productCol}</Th>
             <Th>{ga.group}</Th>
             <Th align="right">{ga.gamesCol}</Th>
@@ -159,7 +162,12 @@ export function GameTable({ products, groups, logos }: { products: AdminProduct[
               </Td>
               {logos && (
                 <Td>
-                  <GameLogoCell id={p.id} name={p.name} logo={p.logo} />
+                  <GameImageCell picture="logo" id={p.id} name={p.name} file={p.logo} />
+                </Td>
+              )}
+              {icons && (
+                <Td>
+                  <GameImageCell picture="icon" id={p.id} name={p.name} file={p.icon} />
                 </Td>
               )}
               <Td>

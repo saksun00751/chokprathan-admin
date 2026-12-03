@@ -257,6 +257,9 @@ export const errors: typeof th = {
     logoSaved: "ບັນທຶກໂລໂກ້ແລ້ວ {width}×{height} ພິກເຊວ {kb} KB",
     logoRemoved: "ລຶບໂລໂກ້ແລ້ວ",
     logoNotReady: "ຍັງໃສ່ໂລໂກ້ບໍ່ໄດ້: ອັບເດດຖານຂໍ້ມູນຂອງໜ້າບ້ານກ່ອນ",
+    iconSaved: "ບັນທຶກໄອຄອນແລ້ວ {width}×{height} ພິກເຊວ {kb} KB",
+    iconRemoved: "ລຶບໄອຄອນແລ້ວ",
+    iconNotReady: "ຍັງໃສ່ໄອຄອນບໍ່ໄດ້: ອັບເດດຖານຂໍ້ມູນຂອງໜ້າບ້ານກ່ອນ",
   },
   admin: {
     resultPaid: "ຈ່າຍລາງວັນແລ້ວ",

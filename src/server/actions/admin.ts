@@ -51,8 +51,9 @@ import { applyConfigToRound, refreshRoundConfigs } from "@/server/services/round
 import { getSetting, getSettings, setSetting } from "@/server/services/settings";
 import { createStaff, deleteRole, deleteStaff, resetStaffPassword, resetStaffTotp, saveRole, updateStaff } from "@/server/services/employees";
 import { InsufficientFundsError, move } from "@/server/services/wallet";
+import { saveGameIcon } from "@/server/game-icons";
 import { saveImage } from "@/server/uploads";
-import { findGameLogo, setProductsEnabled, writeGameLogo } from "@/server/services/game-products";
+import { findGamePicture, type GamePicture, setProductsEnabled, writeGamePicture } from "@/server/services/game-products";
 import { ambReady } from "@/server/amb";
 import { runSync } from "@/server/services/game-sync";
 import { isProductId, MAX_BULK_PRODUCTS } from "@/domain/game-admin";
@@ -1308,28 +1309,45 @@ export async function setGameProductsAction(productIds: string[], enabled: boole
   return done(fmt(enabled ? g.e.games.productsOn : g.e.games.productsOff, { n: changed.length }));
 }
 
-/** Upload a provider's logo, or with `formData` null remove it. Old files are kept: cached pages still point at them. */
-export async function setGameLogoAction(productId: string, formData: FormData | null): Promise<ActionResult> {
-  const g = await gate("games.manage");
-  if ("refusal" in g) return g.refusal;
+type Passed = Exclude<Awaited<ReturnType<typeof gate>>, { refusal: unknown }>;
+
+/** Upload a provider's logo or icon, or with `formData` null remove it. Old files are kept: cached pages still point at them. */
+async function saveGamePicture(g: Passed, picture: GamePicture, productId: string, formData: FormData | null): Promise<ActionResult> {
   if (!isProductId(productId)) return { ok: false, error: g.e.games.notFound };
+  const text = {
+    logo: { notReady: g.e.games.logoNotReady, saved: g.e.games.logoSaved, removed: g.e.games.logoRemoved },
+    icon: { notReady: g.e.games.iconNotReady, saved: g.e.games.iconSaved, removed: g.e.games.iconRemoved },
+  }[picture];
   // Checked before saving, so a refused request leaves no file behind.
-  const found = await findGameLogo(productId);
-  if (found.status !== "ok") return { ok: false, error: found.status === "notReady" ? g.e.games.logoNotReady : g.e.games.notFound };
-  let logo: string | null = null;
-  let message = g.e.games.logoRemoved;
+  const found = await findGamePicture(productId, picture);
+  if (found.status !== "ok") return { ok: false, error: found.status === "notReady" ? text.notReady : g.e.games.notFound };
+  let name: string | null = null;
+  let message = text.removed;
   if (formData) {
     const file = formData.get("image");
     if (!(file instanceof File) || file.size === 0) return { ok: false, error: g.e.upload.empty };
-    const saved = await saveImage(new Uint8Array(await file.arrayBuffer()), "game", { ownerId: g.viewer.id, profile: "gameLogo" });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const saved = picture === "icon" ? await saveGameIcon(bytes, productId) : await saveImage(bytes, "game", { ownerId: g.viewer.id, profile: "gameLogo" });
     if (!saved.ok) return { ok: false, error: saved.error };
-    logo = saved.name;
-    message = fmt(g.e.games.logoSaved, { width: saved.width, height: saved.height, kb: Math.max(1, Math.round(saved.size / 1024)) });
+    name = saved.name;
+    message = fmt(text.saved, { width: saved.width, height: saved.height, kb: Math.max(1, Math.round(saved.size / 1024)) });
   }
-  await writeGameLogo(productId, logo);
+  await writeGamePicture(productId, picture, name);
   invalidate("games:");
-  await audit(g.viewer.id, "games.logo", `product:${productId}`, changes({ logo: found.logo }, { logo }), Date.now(), g.ip);
+  await audit(g.viewer.id, `games.${picture}`, `product:${productId}`, changes({ [picture]: found.file }, { [picture]: name }), Date.now(), g.ip);
   return done(message);
+}
+
+export async function setGameLogoAction(productId: string, formData: FormData | null): Promise<ActionResult> {
+  const g = await gate("games.manage");
+  if ("refusal" in g) return g.refusal;
+  return saveGamePicture(g, "logo", productId, formData);
+}
+
+export async function setGameIconAction(productId: string, formData: FormData | null): Promise<ActionResult> {
+  const g = await gate("games.manage");
+  if ("refusal" in g) return g.refusal;
+  return saveGamePicture(g, "icon", productId, formData);
 }
 
 const SYNC_NAMED = 10;

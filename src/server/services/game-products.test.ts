@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { run } from "@/server/db";
 import { hasTestDb, resetDb } from "@/test/db";
-import { findGameLogo, listGameProducts, setProductsEnabled, writeGameLogo } from "./game-products";
+import { findGamePicture, listGameProducts, setProductsEnabled, writeGamePicture } from "./game-products";
 
-// Needs a disposable database that already holds the member app's tables (through migration 18).
+// Needs a disposable database that already holds the member app's tables (through migration 20).
 const ID = "TESTLOGO";
 
 describe.skipIf(!hasTestDb)("game provider logos on MariaDB", () => {
@@ -13,15 +13,15 @@ describe.skipIf(!hasTestDb)("game provider logos on MariaDB", () => {
     await run("INSERT INTO game_products (product_id, name, grp) VALUES (?, 'Test', 'slot')", ID);
   });
 
-  test("sets, lists and removes a provider's logo", async () => {
-    expect(await findGameLogo(ID)).toEqual({ status: "ok", logo: null });
-    await writeGameLogo(ID, "game-abc.webp");
-    expect(await findGameLogo(ID)).toEqual({ status: "ok", logo: "game-abc.webp" });
+  test.each(["logo", "icon"] as const)("sets, lists and removes a provider's %s", async (picture) => {
+    expect(await findGamePicture(ID, picture)).toEqual({ status: "ok", file: null });
+    await writeGamePicture(ID, picture, "abc.webp");
+    expect(await findGamePicture(ID, picture)).toEqual({ status: "ok", file: "abc.webp" });
     const listed = await listGameProducts();
-    expect(listed?.logos).toBe(true);
-    expect(listed?.rows.find((r) => r.product_id === ID)?.logo).toBe("game-abc.webp");
-    await writeGameLogo(ID, null);
-    expect(await findGameLogo(ID)).toEqual({ status: "ok", logo: null });
+    expect([listed?.logos, listed?.icons]).toEqual([true, true]);
+    expect(listed?.rows.find((r) => r.product_id === ID)?.[picture]).toBe("abc.webp");
+    await writeGamePicture(ID, picture, null);
+    expect(await findGamePicture(ID, picture)).toEqual({ status: "ok", file: null });
   });
 
   test("switches many providers, changing only those that need it", async () => {
@@ -32,6 +32,6 @@ describe.skipIf(!hasTestDb)("game provider logos on MariaDB", () => {
   });
 
   test("does not know a provider that is not there", async () => {
-    expect(await findGameLogo("NOPE")).toEqual({ status: "notFound" });
+    expect(await findGamePicture("NOPE", "logo")).toEqual({ status: "notFound" });
   });
 });

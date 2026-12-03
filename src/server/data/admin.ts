@@ -801,6 +801,7 @@ export async function getAdminGames() {
     connection: ambStatus(),
     callbackUrl: ambCallbackUrl(process.env.MEMBER_SITE_URL),
     logosReady: listed?.logos ?? false,
+    iconsReady: listed?.icons ?? false,
     ready: products !== null,
     lastSync: products?.reduce<number | null>((m, p) => (p.synced_at && (!m || p.synced_at > m) ? p.synced_at : m), null) ?? null,
     products: (products ?? []).map((p) => ({
@@ -811,6 +812,7 @@ export async function getAdminGames() {
       available: p.available === 1,
       games: Number(p.games),
       logo: p.logo,
+      icon: p.icon,
     })),
     today: shape(dayRows),
     week: shape(weekRows),

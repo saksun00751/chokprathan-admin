@@ -256,6 +256,9 @@ export const errors = {
     logoSaved: "บันทึกโลโก้แล้ว {width}×{height} พิกเซล {kb} KB",
     logoRemoved: "ลบโลโก้แล้ว",
     logoNotReady: "ยังใส่โลโก้ไม่ได้: อัปเดตฐานข้อมูลของหน้าบ้านก่อน",
+    iconSaved: "บันทึกไอคอนแล้ว {width}×{height} พิกเซล {kb} KB",
+    iconRemoved: "ลบไอคอนแล้ว",
+    iconNotReady: "ยังใส่ไอคอนไม่ได้: อัปเดตฐานข้อมูลของหน้าบ้านก่อน",
   },
   admin: {
     resultPaid: "จ่ายรางวัลแล้ว",

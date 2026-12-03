@@ -342,6 +342,7 @@ export const people: typeof th = {
       "games.sync": "ធ្វើសមកាលកម្មហ្គេម",
       "games.product": "បើក/បិទអ្នកផ្តល់ហ្គេម",
       "games.logo": "បានកែឡូហ្គោអ្នកផ្តល់ហ្គេម",
+      "games.icon": "បានកែរូបតំណាងអ្នកផ្តល់ហ្គេម",
       "withdraw.approve": "បានអនុម័តការដកប្រាក់",
       "withdraw.reject": "បានបដិសេធការដកប្រាក់",
       "promotion.create": "បានបន្ថែមប្រូម៉ូសិន",
