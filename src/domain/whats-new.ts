@@ -20,7 +20,8 @@ export type WhatsNewKey =
   | "gameManage" | "gameLogoBulk" | "mobileMenu" | "gameSync" | "lineConnect" | "lineRecord" | "lineChats"
   | "gameCallbackUrl" | "gameSyncRetry" | "gameArchive" | "memberGameUser"
   | "memberList" | "memberPage" | "memberAdjust" | "memberTxActor" | "memberUnblock" | "memberDanger"
-  | "memberGameLobby" | "memberGameIcon" | "gameIcon" | "gameIconBulk";
+  | "memberGameLobby" | "memberGameIcon" | "gameIcon" | "gameIconBulk"
+  | "memberGameTiles" | "memberGameTab" | "memberOpenBrowser";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -41,6 +42,9 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-03",
     items: [
+      { key: "memberGameTiles", area: "member", kind: "changed" },
+      { key: "memberGameTab", area: "member", kind: "changed" },
+      { key: "memberOpenBrowser", area: "member", kind: "added" },
       { key: "memberGameLobby", area: "member", kind: "changed" },
       { key: "memberGameIcon", area: "member", kind: "added" },
       { key: "gameIcon", area: "admin", kind: "added", link: { href: "/games", need: "games.manage" } },

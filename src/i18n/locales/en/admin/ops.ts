@@ -109,6 +109,9 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      memberGameTiles: "Games page: providers show as large icons with bold names instead of cards",
+      memberGameTab: "Games open in a new tab; the game list stays, and the balance updates on return",
+      memberOpenBrowser: "On phones, a site opened inside another app such as LINE or Facebook moves to Chrome or Safari or says how, and members may stay",
       memberGameLobby: "Games page: providers in sections by category, with search, the ones with most games first, and none without games",
       memberGameIcon: "Games page: provider cards show an icon, or the logo when there is none",
       gameIcon: "Games page: upload a provider icon, separate from its logo",
