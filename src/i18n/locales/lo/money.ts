@@ -34,6 +34,7 @@ export const money: typeof th = {
       wheel: "ໝູນວົງລໍ້",
       guess: "ທາຍເລກ",
       guess_refund: "ຄືນແຕ້ມທາຍເລກ (ງວດຍົກເລີກ)",
+      checkin: "ເຊັກອິນປະຈຳວັນ",
     },
   },
   games: {

@@ -133,6 +133,7 @@ export const people: typeof th = {
       wheel: "Wheel spin",
       guess: "Number guess",
       guess_refund: "Guess refund (draw cancelled)",
+      checkin: "Daily check-in",
     },
   },
   finance: {

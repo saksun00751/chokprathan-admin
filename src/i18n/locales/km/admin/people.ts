@@ -133,6 +133,7 @@ export const people: typeof th = {
       wheel: "បង្វិលកង់",
       guess: "ទាយលេខ",
       guess_refund: "បង្វិលពិន្ទុទាយលេខ (ជុំត្រូវលុបចោល)",
+      checkin: "ចុះវត្តមានប្រចាំថ្ងៃ",
     },
   },
   finance: {

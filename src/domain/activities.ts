@@ -1,3 +1,4 @@
+import { addDays, dayKey, dayStartMs } from "@/core/rules/time";
 import type { PointRule } from "./points";
 
 /**
@@ -44,9 +45,22 @@ export interface GuessSettings {
   lottoIds: number[];
 }
 
+export const CHECKIN_DAYS = 7;
+
+export interface CheckinSettings {
+  enabled: boolean;
+  /** points for days 1 to 7 of the streak */
+  rewards: number[];
+  /** money that came in during the last N days (today included) counts */
+  withinDays: number;
+  /** satang that must have come in during that window */
+  minDeposit: number;
+}
+
 export interface ActivitySettings {
   wheel: WheelSettings;
   guess: GuessSettings;
+  checkin: CheckinSettings;
 }
 
 /** The recommended setup, switched off until the owner turns it on. */
@@ -68,6 +82,7 @@ export const DEFAULT_ACTIVITIES: ActivitySettings = {
     dailyBudget: 0,
   },
   guess: { enabled: false, cost: 5, prize: 300_00, maxPerRound: 10, roundBudget: 0, turnoverX: 1, lottoIds: [] },
+  checkin: { enabled: false, rewards: [1, 1, 1, 1, 1, 1, 4], withinDays: 7, minDeposit: 300_00 },
 };
 
 /** The slot a roll in [0, CHANCE_TOTAL) lands on. */
@@ -135,3 +150,33 @@ export function guessPayout(prize: number, winners: number, budget: number): num
 }
 
 export const isGuessNumber = (v: unknown): v is string => typeof v === "string" && /^\d{2}$/.test(v);
+
+/* ---------- daily check-in ---------- */
+
+/** Which day of the 7-day streak today is, from the member's latest check-in. */
+export function checkinDay(last: { dayKey: string; streakDay: number } | null, today: string): { claimed: boolean; day: number } {
+  if (last?.dayKey === today) return { claimed: true, day: last.streakDay };
+  if (last && last.dayKey === addDays(today, -1)) return { claimed: false, day: (last.streakDay % CHECKIN_DAYS) + 1 };
+  return { claimed: false, day: 1 };
+}
+
+/** Start of the window whose incoming money counts. */
+export const checkinSince = (now: number, withinDays: number) => dayStartMs(addDays(dayKey(now), -(withinDays - 1)));
+
+export function checkinProblem(c: CheckinSettings): "rewards" | "days" | "deposit" | null {
+  if (!Array.isArray(c.rewards) || c.rewards.length !== CHECKIN_DAYS || c.rewards.some((p) => !whole(p, 1, 1_000))) return "rewards";
+  if (!whole(c.withinDays, 1, 90)) return "days";
+  if (!whole(c.minDeposit, 1_00, 1_000_000_00)) return "deposit";
+  return null;
+}
+
+/**
+ * What a full streak is worth if its points all go on the wheel, and that as a share of the deposits
+ * it asks for over those 7 days.
+ */
+export function checkinEstimate(c: CheckinSettings, wheel: WheelSettings): { points: number; credit: number; share: number | null } {
+  const points = c.rewards.reduce((s, p) => s + p, 0);
+  const credit = wheel.cost > 0 ? Math.round((points / wheel.cost) * wheelAverage(wheel.prizes)) : 0;
+  const needed = c.withinDays > 0 ? (c.minDeposit * CHECKIN_DAYS) / c.withinDays : 0;
+  return { points, credit, share: needed > 0 ? credit / needed : null };
+}

@@ -132,6 +132,7 @@ export const people = {
       wheel: "หมุนวงล้อ",
       guess: "ทายเลข",
       guess_refund: "คืนแต้มทายเลข (งวดยกเลิก)",
+      checkin: "เช็คอินรายวัน",
     },
   },
   finance: {

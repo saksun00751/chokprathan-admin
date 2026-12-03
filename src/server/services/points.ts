@@ -9,7 +9,7 @@ import { getSetting } from "./settings";
  * with `members.points` add or deduct them by hand.
  */
 
-export type PointKind = "deposit" | "topup" | "adjust" | "wheel" | "guess" | "guess_refund";
+export type PointKind = "deposit" | "topup" | "adjust" | "wheel" | "guess" | "guess_refund" | "checkin";
 
 export class InsufficientPointsError extends Error {
   constructor() {
