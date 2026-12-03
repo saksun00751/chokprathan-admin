@@ -206,6 +206,8 @@ export const content: typeof th = {
     notReady: "Activities aren't ready yet: restart the server so it can update the database.",
     checkin: "Daily check-in",
     checkinDay: "Day {n} points",
+    requireDeposit: "Require a deposit to check in",
+    noDepositWarning: "No deposit condition: every account can check in. Watch for people opening many accounts to collect points.",
     withinDays: "Deposit window (days)",
     minDeposit: "Minimum deposited (baht)",
     checkinHint: "Counts approved deposits and staff top-ups, not bonuses. Missing a day starts over.",

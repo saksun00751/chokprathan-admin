@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_ACTIVITIES, affordableSlot, checkinDay, checkinEstimate, checkinProblem, checkinSince, guessPayout, guessProblem, pickPrize, returnShare, wheelAverage, wheelProblem } from "./activities";
+import { DEFAULT_ACTIVITIES, affordableSlot, checkinDay, checkinEstimate, checkinMissing, checkinProblem, checkinSince, guessPayout, guessProblem, pickPrize, returnShare, wheelAverage, wheelProblem } from "./activities";
 import { DEFAULT_POINT_RULE } from "./points";
 
 const wheel = DEFAULT_ACTIVITIES.wheel;
@@ -83,5 +83,20 @@ describe("daily check-in", () => {
     expect(e.credit).toBe(10_55);
     expect(e.share).toBeCloseTo(0.03517, 4);
     expect(checkinEstimate({ ...c, withinDays: 14 }, DEFAULT_ACTIVITIES.wheel).share).toBeCloseTo(0.07033, 4);
+  });
+
+  test("the deposit condition asks for what is still short, or nothing once switched off", () => {
+    expect(c.requireDeposit).toBe(true);
+    expect(checkinMissing(c, 0)).toBe(300_00);
+    expect(checkinMissing(c, 299_00)).toBe(1_00);
+    expect(checkinMissing(c, 500_00)).toBe(0);
+    expect(checkinMissing({ ...c, requireDeposit: false }, 0)).toBe(0);
+  });
+
+  test("without the condition its two numbers are not checked, and there is no share of a deposit", () => {
+    const open = { ...c, requireDeposit: false, withinDays: 0, minDeposit: 0 };
+    expect(checkinProblem(open)).toBeNull();
+    expect(checkinProblem({ ...open, rewards: [] })).toBe("rewards");
+    expect(checkinEstimate({ ...c, requireDeposit: false }, DEFAULT_ACTIVITIES.wheel)).toEqual({ points: 10, credit: 10_55, share: null });
   });
 });

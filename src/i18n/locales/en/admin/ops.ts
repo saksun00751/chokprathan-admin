@@ -109,6 +109,7 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      checkinDepositSwitch: "The daily check-in's deposit condition can be switched off, opening it to every member",
       memberCheckinHome: "A check-in strip on the home page, so members can claim their points right there while check-in is on",
       memberCheckin: "Daily check-in for points on a 7-day streak, for members who meet the deposit condition",
       checkinSettings: "Set up the daily check-in and see its figures on the activities page (off until switched on)",

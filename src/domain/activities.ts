@@ -51,6 +51,8 @@ export interface CheckinSettings {
   enabled: boolean;
   /** points for days 1 to 7 of the streak */
   rewards: number[];
+  /** off = any member may check in, whatever came in */
+  requireDeposit: boolean;
   /** money that came in during the last N days (today included) counts */
   withinDays: number;
   /** satang that must have come in during that window */
@@ -82,7 +84,7 @@ export const DEFAULT_ACTIVITIES: ActivitySettings = {
     dailyBudget: 0,
   },
   guess: { enabled: false, cost: 5, prize: 300_00, maxPerRound: 10, roundBudget: 0, turnoverX: 1, lottoIds: [] },
-  checkin: { enabled: false, rewards: [1, 1, 1, 1, 1, 1, 4], withinDays: 7, minDeposit: 300_00 },
+  checkin: { enabled: false, rewards: [1, 1, 1, 1, 1, 1, 4], requireDeposit: true, withinDays: 7, minDeposit: 300_00 },
 };
 
 /** The slot a roll in [0, CHANCE_TOTAL) lands on. */
@@ -163,8 +165,13 @@ export function checkinDay(last: { dayKey: string; streakDay: number } | null, t
 /** Start of the window whose incoming money counts. */
 export const checkinSince = (now: number, withinDays: number) => dayStartMs(addDays(dayKey(now), -(withinDays - 1)));
 
+/** Satang still to come in before this member may check in; 0 when nothing is asked for. */
+export const checkinMissing = (c: Pick<CheckinSettings, "requireDeposit" | "minDeposit">, deposited: number) =>
+  c.requireDeposit ? Math.max(0, c.minDeposit - deposited) : 0;
+
 export function checkinProblem(c: CheckinSettings): "rewards" | "days" | "deposit" | null {
   if (!Array.isArray(c.rewards) || c.rewards.length !== CHECKIN_DAYS || c.rewards.some((p) => !whole(p, 1, 1_000))) return "rewards";
+  if (!c.requireDeposit) return null;
   if (!whole(c.withinDays, 1, 90)) return "days";
   if (!whole(c.minDeposit, 1_00, 1_000_000_00)) return "deposit";
   return null;
@@ -177,6 +184,6 @@ export function checkinProblem(c: CheckinSettings): "rewards" | "days" | "deposi
 export function checkinEstimate(c: CheckinSettings, wheel: WheelSettings): { points: number; credit: number; share: number | null } {
   const points = c.rewards.reduce((s, p) => s + p, 0);
   const credit = wheel.cost > 0 ? Math.round((points / wheel.cost) * wheelAverage(wheel.prizes)) : 0;
-  const needed = c.withinDays > 0 ? (c.minDeposit * CHECKIN_DAYS) / c.withinDays : 0;
+  const needed = c.requireDeposit && c.withinDays > 0 ? (c.minDeposit * CHECKIN_DAYS) / c.withinDays : 0;
   return { points, credit, share: needed > 0 ? credit / needed : null };
 }

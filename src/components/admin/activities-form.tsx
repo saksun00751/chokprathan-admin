@@ -19,12 +19,32 @@ const int = (v: string) => Math.round(Number(v.replace(/[^\d]/g, "")) || 0);
 const pct = (chance: number) => String(chance / 100);
 const toChance = (v: string) => Math.round((Number(v.replace(/[^\d.]/g, "")) || 0) * 100);
 
-function Field({ label, value, onChange, suffix, wide }: { label: string; value: string; onChange: (v: string) => void; suffix?: string; wide?: boolean }) {
+function Field({
+  label,
+  value,
+  onChange,
+  suffix,
+  wide,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  suffix?: string;
+  wide?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <label className={`flex flex-col gap-1 text-sm ${wide ? "sm:col-span-2" : ""}`}>
       <span className="text-xs text-ink-3">{label}</span>
       <span className="flex items-center gap-2">
-        <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} className={`${box} tnum w-full text-right`} />
+        <input
+          inputMode="decimal"
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${box} tnum w-full text-right disabled:opacity-50`}
+        />
         {suffix && <span className="shrink-0 text-xs text-ink-3">{suffix}</span>}
       </span>
     </label>
@@ -87,6 +107,7 @@ export function ActivitiesForm({
       },
       { label: `${ac.checkin} · ${ac.enabled}`, before: onOff(saved.checkin.enabled), after: onOff(next.checkin.enabled) },
       { label: `${ac.checkin} · ${ac.pointsUnit}`, before: saved.checkin.rewards.join(", "), after: next.checkin.rewards.join(", ") },
+      { label: `${ac.checkin} · ${ac.requireDeposit}`, before: onOff(saved.checkin.requireDeposit), after: onOff(next.checkin.requireDeposit) },
       { label: `${ac.checkin} · ${ac.withinDays}`, before: String(saved.checkin.withinDays), after: String(next.checkin.withinDays) },
       { label: `${ac.checkin} · ${ac.minDeposit}`, before: money(saved.checkin.minDeposit), after: money(next.checkin.minDeposit) },
     ]);
@@ -97,7 +118,7 @@ export function ActivitiesForm({
     const answer = await ask({
       title: k.saveActivities,
       tone:
-        (!saved.wheel.enabled && next.wheel.enabled) || (!saved.guess.enabled && next.guess.enabled) || (!saved.checkin.enabled && next.checkin.enabled)
+        (!saved.wheel.enabled && next.wheel.enabled) || (!saved.guess.enabled && next.guess.enabled) || (!saved.checkin.enabled && next.checkin.enabled) || (saved.checkin.requireDeposit && !next.checkin.requireDeposit)
           ? "danger"
           : "default",
       details: rowsChanged.map((r): [string, string] => [r.label, `${r.before} → ${r.after}`]),
@@ -266,11 +287,30 @@ export function ActivitiesForm({
             />
           ))}
         </div>
+        <label className="mt-4 inline-flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={c.requireDeposit}
+            onChange={(e) => setC({ ...c, requireDeposit: e.target.checked })}
+            className="size-4 accent-[var(--color-brand)]"
+          />
+          {ac.requireDeposit}
+        </label>
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Field label={ac.withinDays} value={String(c.withinDays)} onChange={(v) => setC({ ...c, withinDays: int(v) })} />
-          <Field label={ac.minDeposit} value={baht(c.minDeposit)} onChange={(v) => setC({ ...c, minDeposit: toSatang(v) })} suffix="฿" />
+          <Field label={ac.withinDays} value={String(c.withinDays)} onChange={(v) => setC({ ...c, withinDays: int(v) })} disabled={!c.requireDeposit} />
+          <Field
+            label={ac.minDeposit}
+            value={baht(c.minDeposit)}
+            onChange={(v) => setC({ ...c, minDeposit: toSatang(v) })}
+            suffix="฿"
+            disabled={!c.requireDeposit}
+          />
         </div>
-        <p className="mt-1 text-xs text-ink-3">{ac.checkinHint}</p>
+        {c.requireDeposit ? (
+          <p className="mt-1 text-xs text-ink-3">{ac.checkinHint}</p>
+        ) : (
+          <p className="mt-2 rounded-control border border-warning bg-warning-soft px-3 py-2 text-sm">{ac.noDepositWarning}</p>
+        )}
         <p className="mt-3 rounded-control bg-panel px-3 py-2 text-sm">
           {fmt(ac.checkinEstimate, { points: estimate.points, credit: money(estimate.credit) })}
           {estimate.share !== null && ` · ${fmt(ac.checkinShare, { pct: (estimate.share * 100).toFixed(2) })}`}

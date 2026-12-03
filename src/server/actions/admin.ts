@@ -1268,6 +1268,8 @@ export async function saveActivitiesAction(input: ActivitySettings): Promise<Act
     checkin: {
       enabled: !!c.enabled,
       rewards: (Array.isArray(c.rewards) ? c.rewards : []).slice(0, 8).map(Number),
+      // Anything but an explicit "off" keeps the condition (a page opened before it existed sends nothing).
+      requireDeposit: c.requireDeposit !== false,
       withinDays: Number(c.withinDays),
       minDeposit: Number(c.minDeposit),
     },
