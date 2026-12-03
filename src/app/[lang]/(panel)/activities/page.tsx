@@ -1,5 +1,8 @@
 import { Suspense } from "react";
-import { ActivitiesForm } from "@/components/admin/activities-form";
+import { CheckinForm } from "@/components/admin/activities/checkin-form";
+import { GuessForm } from "@/components/admin/activities/guess-form";
+import { ShopForm } from "@/components/admin/activities/shop-form";
+import { WheelForm } from "@/components/admin/activities/wheel-form";
 import { Table, Td, Th } from "@/components/admin/ui";
 import { Badge, Money, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { formatDateTime } from "@/i18n/format";
@@ -32,7 +35,13 @@ async function ActivitiesBody() {
   return (
     <div className="flex flex-col gap-8">
       {!data.ready && <p className="rounded-card border border-warning bg-warning-soft px-4 py-3 text-sm">{ac.notReady}</p>}
-      <ActivitiesForm initial={data.settings} pointRule={data.pointRule} lottos={data.lottos} />
+      <div className="flex flex-col gap-6">
+        <WheelForm initial={data.settings.wheel} pointRule={data.pointRule} />
+        <GuessForm initial={data.settings.guess} pointRule={data.pointRule} lottos={data.lottos} />
+        {/* Their estimates compare against the wheel as it is saved. */}
+        <CheckinForm initial={data.settings.checkin} wheel={data.settings.wheel} />
+        <ShopForm initial={data.settings.shop} wheel={data.settings.wheel} pointRule={data.pointRule} />
+      </div>
 
       <section aria-labelledby="act-stats">
         <SectionTitle id="act-stats">{ac.stats}</SectionTitle>
@@ -94,6 +103,71 @@ async function ActivitiesBody() {
               ))}
             </tbody>
           </Table>
+        )}
+      </section>
+
+      <section aria-labelledby="act-shop">
+        <SectionTitle id="act-shop">{ac.shop}</SectionTitle>
+        {data.shop === null ? (
+          <p className="rounded-card border border-warning bg-warning-soft px-4 py-3 text-sm">{ac.notReady}</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <Table minWidth={560}>
+              <thead>
+                <tr>
+                  <Th>{ac.period}</Th>
+                  <Th align="right">{ac.plays}</Th>
+                  <Th align="right">{ac.pointsUsed}</Th>
+                  <Th align="right">{ac.paid}</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {[
+                  { label: ac.today, s: data.shop.today },
+                  { label: ac.week, s: data.shop.week },
+                ].map((r) => (
+                  <tr key={r.label}>
+                    <Td>{r.label}</Td>
+                    <Td align="right" className="tnum">
+                      {r.s.n.toLocaleString("en-US")}
+                    </Td>
+                    <Td align="right" className="tnum">
+                      {r.s.points.toLocaleString("en-US")}
+                    </Td>
+                    <Td align="right">
+                      <Money satang={r.s.paid} decimals="auto" />
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <h3 className="text-sm font-semibold">{ac.recentRedemptions}</h3>
+            {data.shop.recent.length === 0 ? (
+              <p className="rounded-card border border-line bg-surface px-4 py-6 text-center text-sm text-ink-3">{ac.noRedemptions}</p>
+            ) : (
+              <Table minWidth={560}>
+                <tbody className="divide-y divide-line">
+                  {data.shop.recent.map((r) => (
+                    <tr key={r.id}>
+                      <Td className="whitespace-nowrap text-ink-2">{formatDateTime(r.at, lang)}</Td>
+                      <Td>
+                        <a href={`/members/${r.userId}`} className="font-medium hover:text-brand">
+                          {r.name}
+                        </a>
+                        {r.phone && <span className="ml-2 text-ink-3">{r.phone}</span>}
+                      </Td>
+                      <Td align="right" className="tnum">
+                        {r.points.toLocaleString("en-US")} {ac.pointsUnit}
+                      </Td>
+                      <Td align="right">
+                        <Money satang={r.credit} decimals="auto" />
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+          </div>
         )}
       </section>
 

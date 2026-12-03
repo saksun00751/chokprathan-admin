@@ -241,6 +241,9 @@ export const errors: typeof th = {
     badCheckinPoints: "Each day's check-in points must be 1 to 1,000",
     badCheckinDays: "The window must be 1 to 90 days",
     badCheckinDeposit: "The minimum deposit must be ฿1 to ฿1,000,000",
+    badShopItems: "Up to 12 packages: points 1 to 1,000,000, credit ฿1 to ฿1,000,000, per day 0 to 100,000",
+    badShopEmpty: "The shop needs at least one package switched on",
+    badShopLimit: "Redemptions per member per day must be 0 to 100",
   },
   games: {
     off: "Games aren't available yet.",

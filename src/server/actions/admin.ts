@@ -6,7 +6,8 @@ import { FLAG_CODES, isLottoSlug } from "@/domain/new-lotto";
 import { parseBkkLocal } from "@/domain/round-input";
 import { isBuiltinGroup, isGroupArt, mayMoveGroup } from "@/domain/lotto-groups";
 import { createGroup, deleteGroup, listGroups, moveGroup, updateGroup } from "@/server/services/lotto-groups";
-import { checkinProblem, guessProblem, wheelProblem, type ActivitySettings } from "@/domain/activities";
+import type { ActivitySettings } from "@/domain/activities";
+import { activityProblem, readActivity, type ActivityKind } from "@/domain/activity-input";
 import { isBlockKind } from "@/domain/blocklist";
 import { BANKS } from "@/domain/banks";
 import { addBlock, blockMember, removeBlock, type BlockError, removeBlocks } from "@/server/services/blocklist";
@@ -48,7 +49,8 @@ import { savePackage, setLottoPackage, type Overrides, type PackageInput } from 
 import { previewResult, submitResult, type PayoutPreview } from "@/server/services/results";
 import { cancelRound, closeRoundNow, reconcileRounds, createRound } from "@/server/services/rounds";
 import { applyConfigToRound, refreshRoundConfigs } from "@/server/services/round-configs";
-import { getSetting, getSettings, setSetting } from "@/server/services/settings";
+import { saveActivity } from "@/server/services/activity-settings";
+import { getSettings, setSetting } from "@/server/services/settings";
 import { createStaff, deleteRole, deleteStaff, resetStaffPassword, resetStaffTotp, saveRole, updateStaff } from "@/server/services/employees";
 import { InsufficientFundsError, move } from "@/server/services/wallet";
 import { saveGameIcon } from "@/server/game-icons";
@@ -1238,61 +1240,40 @@ export async function blockMemberAction(userId: number, parts: string[], reason:
 
 /* ---------- point activities ---------- */
 
-/** Lucky wheel, guessing-game and check-in settings. Needs promotions.manage; every change is audited. */
-export async function saveActivitiesAction(input: ActivitySettings): Promise<ActionResult> {
+/** One activity's settings. Needs promotions.manage; every change is audited. */
+export async function saveActivityAction(kind: ActivityKind, input: ActivitySettings[ActivityKind]): Promise<ActionResult> {
   const g = await gate("promotions.manage");
   if ("refusal" in g) return g.refusal;
-  const w = input?.wheel;
-  const q = input?.guess;
-  const c = input?.checkin;
-  if (!w || !q || !c) return { ok: false, error: g.e.generic.incomplete };
   const known = new Set((await listLottos({ includeDisabled: true })).map((l) => l.id));
-  const next: ActivitySettings = {
-    wheel: {
-      enabled: !!w.enabled,
-      cost: Number(w.cost),
-      dailyLimit: Number(w.dailyLimit),
-      turnoverX: Number(w.turnoverX),
-      dailyBudget: Number(w.dailyBudget),
-      prizes: (Array.isArray(w.prizes) ? w.prizes : []).slice(0, 13).map((p) => ({ amount: Number(p?.amount), chance: Number(p?.chance) })),
-    },
-    guess: {
-      enabled: !!q.enabled,
-      cost: Number(q.cost),
-      prize: Number(q.prize),
-      maxPerRound: Number(q.maxPerRound),
-      roundBudget: Number(q.roundBudget),
-      turnoverX: Number(q.turnoverX),
-      lottoIds: [...new Set((Array.isArray(q.lottoIds) ? q.lottoIds : []).map(Number))].filter((id) => known.has(id)),
-    },
-    checkin: {
-      enabled: !!c.enabled,
-      rewards: (Array.isArray(c.rewards) ? c.rewards : []).slice(0, 8).map(Number),
-      // Anything but an explicit "off" keeps the condition (a page opened before it existed sends nothing).
-      requireDeposit: c.requireDeposit !== false,
-      withinDays: Number(c.withinDays),
-      minDeposit: Number(c.minDeposit),
+  const next = readActivity(kind, input, known);
+  if (!next) return { ok: false, error: g.e.generic.incomplete };
+  const a = g.e.activities;
+  const messages: Record<ActivityKind, Record<string, string>> = {
+    wheel: { cost: a.badCost, limit: a.badLimit, prizes: a.badPrizes, chances: a.badChances, turnover: a.badTurnover, budget: a.badBudget },
+    guess: { cost: a.badCost, prize: a.badPrize, limit: a.badMax, budget: a.badBudget, turnover: a.badTurnover, lottos: a.badLottos },
+    checkin: { rewards: a.badCheckinPoints, days: a.badCheckinDays, deposit: a.badCheckinDeposit },
+    shop: {
+      items: a.badShopItems,
+      ids: a.badShopItems,
+      empty: a.badShopEmpty,
+      turnover: a.badTurnover,
+      budget: a.badBudget,
+      limit: a.badShopLimit,
+      days: a.badCheckinDays,
+      deposit: a.badCheckinDeposit,
     },
   };
-  const a = g.e.activities;
-  const wheelError = wheelProblem(next.wheel);
-  if (wheelError) {
-    const m = { cost: a.badCost, limit: a.badLimit, prizes: a.badPrizes, chances: a.badChances, turnover: a.badTurnover, budget: a.badBudget } as const;
-    return { ok: false, error: m[wheelError] };
-  }
-  const guessError = guessProblem(next.guess);
-  if (guessError) {
-    const m = { cost: a.badCost, prize: a.badPrize, limit: a.badMax, budget: a.badBudget, turnover: a.badTurnover, lottos: a.badLottos } as const;
-    return { ok: false, error: m[guessError] };
-  }
-  const checkinError = checkinProblem(next.checkin);
-  if (checkinError) {
-    const m = { rewards: a.badCheckinPoints, days: a.badCheckinDays, deposit: a.badCheckinDeposit } as const;
-    return { ok: false, error: m[checkinError] };
-  }
-  const current = await getSetting("activities");
-  await setSetting("activities", next);
-  await audit(g.viewer.id, "settings.activities", "activities", changes(flat({ ...current }), flat({ ...next })), Date.now(), g.ip);
+  const problem = activityProblem(next);
+  if (problem) return { ok: false, error: messages[next.kind][problem] };
+  const before = await saveActivity(next);
+  await audit(
+    g.viewer.id,
+    "settings.activities",
+    "activities",
+    changes(flat({ [next.kind]: before }), flat({ [next.kind]: next.value })),
+    Date.now(),
+    g.ip,
+  );
   return done(a.saved);
 }
 

@@ -35,6 +35,7 @@ export const money: typeof th = {
       guess: "ဂဏန်းခန့်မှန်းခြင်း",
       guess_refund: "ခန့်မှန်းပွိုင့် ပြန်အမ်း (အကြိမ်ဖျက်သိမ်း)",
       checkin: "နေ့စဉ် Check-in",
+      redeem: "ပွိုင့်လဲလှယ်",
     },
   },
   games: {

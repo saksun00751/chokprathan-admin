@@ -739,6 +739,30 @@ export async function getAdminActivities() {
     }
   };
   const [checkinToday, checkinWeek] = await Promise.all([checkinSums(today), checkinSums(week)]);
+  const shopFacts = async () => {
+    try {
+      const totals = async (since: number) => {
+        const r = await q1<{ n: number; points: number | null; paid: number | null }>(
+          "SELECT COUNT(*) AS n, SUM(points) AS points, SUM(credit) AS paid FROM member_redemptions WHERE created_at >= ?",
+          since,
+        );
+        return { n: Number(r?.n ?? 0), points: Number(r?.points ?? 0), paid: Number(r?.paid ?? 0) };
+      };
+      const [day, seven, recent] = await Promise.all([
+        totals(today),
+        totals(week),
+        q<{ id: number; user_id: number; points: number; credit: number; created_at: number; name: string; phone: string | null }>(
+          `SELECT r.id, r.user_id, r.points, r.credit, r.created_at, u.name, u.phone
+           FROM member_redemptions r JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 15`,
+        ),
+      ]);
+      return { today: day, week: seven, recent };
+    } catch (error) {
+      if ([1146, 1142].includes((error as { errno?: number }).errno ?? 0)) return null;
+      throw error;
+    }
+  };
+  const shop = await shopFacts();
   const view = contactView(viewer);
   const stat = (s: Sums | undefined) => ({ n: Number(s?.n ?? 0), cost: Number(s?.cost ?? 0), paid: Number(s?.paid ?? 0) });
   return {
@@ -747,6 +771,19 @@ export async function getAdminActivities() {
     lottos: lottos.map((l) => ({ id: l.id, name: lottoName(l, lang, t), format: l.format, enabled: l.enabled })),
     stats: { wheelToday: stat(wheelToday), wheelWeek: stat(wheelWeek), guessToday: stat(guessToday), guessWeek: stat(guessWeek) },
     wins: wins.map((w) => ({ ...w, amount: Number(w.amount), phone: view.phone(w.phone) })),
+    shop: shop && {
+      today: shop.today,
+      week: shop.week,
+      recent: shop.recent.map((r) => ({
+        id: Number(r.id),
+        userId: r.user_id,
+        name: r.name,
+        phone: view.phone(r.phone),
+        points: Number(r.points),
+        credit: Number(r.credit),
+        at: Number(r.created_at),
+      })),
+    },
     checkins: checkinToday && checkinWeek ? { today: checkinToday, week: checkinWeek } : null,
     ready: wheelToday !== undefined,
   };

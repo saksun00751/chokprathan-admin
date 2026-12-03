@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_ACTIVITIES, affordableSlot, checkinDay, checkinEstimate, checkinMissing, checkinProblem, checkinSince, guessPayout, guessProblem, pickPrize, returnShare, wheelAverage, wheelProblem } from "./activities";
+import { DEFAULT_ACTIVITIES, affordableSlot, beatsWheel, redeemBlock, shopProblem, checkinDay, checkinEstimate, checkinMissing, checkinProblem, checkinSince, guessPayout, guessProblem, pickPrize, returnShare, wheelAverage, wheelProblem } from "./activities";
 import { DEFAULT_POINT_RULE } from "./points";
 
 const wheel = DEFAULT_ACTIVITIES.wheel;
@@ -98,5 +98,52 @@ describe("daily check-in", () => {
     expect(checkinProblem(open)).toBeNull();
     expect(checkinProblem({ ...open, rewards: [] })).toBe("rewards");
     expect(checkinEstimate({ ...c, requireDeposit: false }, DEFAULT_ACTIVITIES.wheel)).toEqual({ points: 10, credit: 10_55, share: null });
+  });
+});
+
+describe("the point shop", () => {
+  const shop = DEFAULT_ACTIVITIES.shop;
+  const item = shop.items[0]; // 50 points for ฿30
+  const can = { points: 120, mineToday: 0, soldToday: 0, paidToday: 0, deposited: 100_00 };
+
+  test("starts switched off with four packages, each worth less per point than the wheel", () => {
+    expect(shop.enabled).toBe(false);
+    expect(shop.items.map((i) => [i.points, i.credit])).toEqual([[50, 30_00], [100, 70_00], [200, 150_00], [500, 400_00]]);
+    expect(shop.items.some((i) => beatsWheel(i, DEFAULT_ACTIVITIES.wheel))).toBe(false);
+    expect(beatsWheel({ ...item, credit: 60_00 }, DEFAULT_ACTIVITIES.wheel)).toBe(true);
+    expect(shopProblem(shop)).toBeNull();
+  });
+
+  test("a member with the points, the deposit and room under every limit may redeem", () => {
+    expect(redeemBlock(shop, item, can)).toBeNull();
+  });
+
+  test("says why not, with what is short", () => {
+    expect(redeemBlock(shop, item, { ...can, deposited: 40_00 })).toEqual({ code: "deposit", short: 60_00 });
+    expect(redeemBlock(shop, item, { ...can, mineToday: 3 })).toEqual({ code: "limit" });
+    expect(redeemBlock(shop, { ...item, perDay: 100 }, { ...can, soldToday: 100 })).toEqual({ code: "stock" });
+    expect(redeemBlock(shop, item, { ...can, paidToday: 4_980_00 })).toEqual({ code: "budget" });
+    expect(redeemBlock(shop, item, { ...can, paidToday: 4_970_00 })).toBeNull();
+    expect(redeemBlock(shop, item, { ...can, points: 20 })).toEqual({ code: "points", short: 30 });
+  });
+
+  test("a limit of 0 means no limit, and the deposit condition can be switched off", () => {
+    const open = { ...shop, perMemberDaily: 0, dailyBudget: 0, requireDeposit: false };
+    expect(redeemBlock(open, item, { ...can, mineToday: 99, soldToday: 99, paidToday: 9_999_999_00, deposited: 0 })).toBeNull();
+  });
+
+  test("settings: packages need their own ids, and an open shop needs one package on", () => {
+    expect(shopProblem({ ...shop, items: [item, { ...item }] })).toBe("ids");
+    expect(shopProblem({ ...shop, items: [{ ...item, id: "" }] })).toBe("ids");
+    expect(shopProblem({ ...shop, items: [{ ...item, points: 0 }] })).toBe("items");
+    expect(shopProblem({ ...shop, items: [{ ...item, credit: 99 }] })).toBe("items");
+    expect(shopProblem({ ...shop, items: Array.from({ length: 13 }, (_, i) => ({ ...item, id: `x${i}` })) })).toBe("items");
+    expect(shopProblem({ ...shop, enabled: true, items: [{ ...item, active: false }] })).toBe("empty");
+    expect(shopProblem({ ...shop, turnoverX: 51 })).toBe("turnover");
+    expect(shopProblem({ ...shop, dailyBudget: -1 })).toBe("budget");
+    expect(shopProblem({ ...shop, perMemberDaily: 101 })).toBe("limit");
+    expect(shopProblem({ ...shop, withinDays: 0 })).toBe("days");
+    expect(shopProblem({ ...shop, minDeposit: 0 })).toBe("deposit");
+    expect(shopProblem({ ...shop, requireDeposit: false, withinDays: 0, minDeposit: 0 })).toBeNull();
   });
 });

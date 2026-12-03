@@ -134,6 +134,7 @@ export const people: typeof th = {
       guess: "Number guess",
       guess_refund: "Guess refund (draw cancelled)",
       checkin: "Daily check-in",
+      redeem: "Point redemption",
     },
   },
   finance: {

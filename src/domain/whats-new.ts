@@ -22,7 +22,8 @@ export type WhatsNewKey =
   | "memberList" | "memberPage" | "memberAdjust" | "memberTxActor" | "memberUnblock" | "memberDanger"
   | "memberGameLobby" | "memberGameIcon" | "gameIcon" | "gameIconBulk"
   | "memberGameTiles" | "memberGameTab" | "memberOpenBrowser" | "memberGameLanguage"
-  | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch";
+  | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
+  | "memberShop" | "shopSettings" | "activitySaveEach";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -43,6 +44,9 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-03",
     items: [
+      { key: "memberShop", area: "member", kind: "added" },
+      { key: "shopSettings", area: "admin", kind: "added", link: { href: "/activities", need: "promotions.manage" } },
+      { key: "activitySaveEach", area: "admin", kind: "changed", link: { href: "/activities", need: "promotions.manage" } },
       { key: "checkinDepositSwitch", area: "admin", kind: "added", link: { href: "/activities", need: "promotions.manage" } },
       { key: "memberCheckinHome", area: "member", kind: "added" },
       { key: "memberCheckin", area: "member", kind: "added" },

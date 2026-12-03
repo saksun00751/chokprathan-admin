@@ -59,10 +59,39 @@ export interface CheckinSettings {
   minDeposit: number;
 }
 
+export const SHOP_MAX_ITEMS = 12;
+
+export interface ShopItem {
+  /** stays with the package when staff reorder or delete others */
+  id: string;
+  points: number;
+  /** satang */
+  credit: number;
+  /** redemptions of this package per day, all members; 0 = no limit */
+  perDay: number;
+  active: boolean;
+}
+
+export interface ShopSettings {
+  enabled: boolean;
+  items: ShopItem[];
+  /** turnover multiple on credit redeemed */
+  turnoverX: number;
+  /** credit paid by the shop per day (satang); 0 = no cap */
+  dailyBudget: number;
+  /** redemptions per member per day; 0 = no limit */
+  perMemberDaily: number;
+  requireDeposit: boolean;
+  withinDays: number;
+  /** satang */
+  minDeposit: number;
+}
+
 export interface ActivitySettings {
   wheel: WheelSettings;
   guess: GuessSettings;
   checkin: CheckinSettings;
+  shop: ShopSettings;
 }
 
 /** The recommended setup, switched off until the owner turns it on. */
@@ -85,6 +114,21 @@ export const DEFAULT_ACTIVITIES: ActivitySettings = {
   },
   guess: { enabled: false, cost: 5, prize: 300_00, maxPerRound: 10, roundBudget: 0, turnoverX: 1, lottoIds: [] },
   checkin: { enabled: false, rewards: [1, 1, 1, 1, 1, 1, 4], requireDeposit: true, withinDays: 7, minDeposit: 300_00 },
+  shop: {
+    enabled: false,
+    items: [
+      { id: "p50", points: 50, credit: 30_00, perDay: 0, active: true },
+      { id: "p100", points: 100, credit: 70_00, perDay: 0, active: true },
+      { id: "p200", points: 200, credit: 150_00, perDay: 0, active: true },
+      { id: "p500", points: 500, credit: 400_00, perDay: 0, active: true },
+    ],
+    turnoverX: 1,
+    dailyBudget: 5_000_00,
+    perMemberDaily: 3,
+    requireDeposit: true,
+    withinDays: 30,
+    minDeposit: 100_00,
+  },
 };
 
 /** The slot a roll in [0, CHANCE_TOTAL) lands on. */
@@ -186,4 +230,51 @@ export function checkinEstimate(c: CheckinSettings, wheel: WheelSettings): { poi
   const credit = wheel.cost > 0 ? Math.round((points / wheel.cost) * wheelAverage(wheel.prizes)) : 0;
   const needed = c.requireDeposit && c.withinDays > 0 ? (c.minDeposit * CHECKIN_DAYS) / c.withinDays : 0;
   return { points, credit, share: needed > 0 ? credit / needed : null };
+}
+
+/* ---------- point shop ---------- */
+
+/** Whether a package pays more per point than the wheel does on average, so nobody would spin. */
+export const beatsWheel = (item: Pick<ShopItem, "points" | "credit">, wheel: WheelSettings) =>
+  item.points > 0 && wheel.cost > 0 && item.credit / item.points > wheelAverage(wheel.prizes) / wheel.cost;
+
+export type RedeemBlock = { code: "deposit" | "points"; short: number } | { code: "limit" | "stock" | "budget" };
+
+/** What a member has done and what the shop has paid today, as far as one package cares. */
+export interface RedeemFacts {
+  points: number;
+  mineToday: number;
+  /** of this package, all members */
+  soldToday: number;
+  /** satang, the whole shop */
+  paidToday: number;
+  /** satang that came in during the deposit window */
+  deposited: number;
+}
+
+/** Why this member cannot redeem this package now, or null. The server and the screen both ask here. */
+export function redeemBlock(shop: ShopSettings, item: ShopItem, f: RedeemFacts): RedeemBlock | null {
+  const short = checkinMissing(shop, f.deposited);
+  if (short > 0) return { code: "deposit", short };
+  if (shop.perMemberDaily > 0 && f.mineToday >= shop.perMemberDaily) return { code: "limit" };
+  if (item.perDay > 0 && f.soldToday >= item.perDay) return { code: "stock" };
+  if (shop.dailyBudget > 0 && f.paidToday + item.credit > shop.dailyBudget) return { code: "budget" };
+  if (f.points < item.points) return { code: "points", short: item.points - f.points };
+  return null;
+}
+
+export const isShopId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{1,16}$/.test(v);
+
+export function shopProblem(s: ShopSettings): "items" | "ids" | "empty" | "turnover" | "budget" | "limit" | "days" | "deposit" | null {
+  if (!Array.isArray(s.items) || s.items.length > SHOP_MAX_ITEMS) return "items";
+  if (s.items.some((i) => !isShopId(i.id)) || new Set(s.items.map((i) => i.id)).size !== s.items.length) return "ids";
+  if (s.items.some((i) => !whole(i.points, 1, 1_000_000) || !whole(i.credit, 1_00, 1_000_000_00) || !whole(i.perDay, 0, 100_000))) return "items";
+  if (s.enabled && !s.items.some((i) => i.active)) return "empty";
+  if (!whole(s.turnoverX, 0, 50)) return "turnover";
+  if (!whole(s.dailyBudget, 0, 1_000_000_000_00)) return "budget";
+  if (!whole(s.perMemberDaily, 0, 100)) return "limit";
+  if (!s.requireDeposit) return null;
+  if (!whole(s.withinDays, 1, 90)) return "days";
+  if (!whole(s.minDeposit, 1_00, 1_000_000_00)) return "deposit";
+  return null;
 }
