@@ -238,6 +238,9 @@ export const errors: typeof th = {
     badPrize: "The prize must be ฿1 to ฿1,000,000.",
     badMax: "Numbers per draw must be 1 to 100.",
     badLottos: "Choose at least one lottery to guess on.",
+    badCheckinPoints: "Each day's check-in points must be 1 to 1,000",
+    badCheckinDays: "The window must be 1 to 90 days",
+    badCheckinDeposit: "The minimum deposit must be ฿1 to ฿1,000,000",
   },
   games: {
     off: "Games aren't available yet.",

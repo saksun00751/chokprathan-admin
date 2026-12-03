@@ -728,6 +728,17 @@ export async function getAdminActivities() {
       [],
     ),
   ]);
+  // Its own "not ready": the table (1146) or the grant on it (1142) may arrive after the others.
+  const checkinSums = async (since: number) => {
+    try {
+      const s = await q1<{ n: number; points: number | null }>("SELECT COUNT(*) AS n, SUM(points) AS points FROM member_checkins WHERE created_at >= ?", since);
+      return { n: Number(s?.n ?? 0), points: Number(s?.points ?? 0) };
+    } catch (error) {
+      if ([1146, 1142].includes((error as { errno?: number }).errno ?? 0)) return null;
+      throw error;
+    }
+  };
+  const [checkinToday, checkinWeek] = await Promise.all([checkinSums(today), checkinSums(week)]);
   const view = contactView(viewer);
   const stat = (s: Sums | undefined) => ({ n: Number(s?.n ?? 0), cost: Number(s?.cost ?? 0), paid: Number(s?.paid ?? 0) });
   return {
@@ -736,6 +747,7 @@ export async function getAdminActivities() {
     lottos: lottos.map((l) => ({ id: l.id, name: lottoName(l, lang, t), format: l.format, enabled: l.enabled })),
     stats: { wheelToday: stat(wheelToday), wheelWeek: stat(wheelWeek), guessToday: stat(guessToday), guessWeek: stat(guessWeek) },
     wins: wins.map((w) => ({ ...w, amount: Number(w.amount), phone: view.phone(w.phone) })),
+    checkins: checkinToday && checkinWeek ? { today: checkinToday, week: checkinWeek } : null,
     ready: wheelToday !== undefined,
   };
 }

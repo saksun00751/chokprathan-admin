@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
-import { CHANCE_TOTAL, returnShare, wheelAverage, type ActivitySettings, type WheelPrize } from "@/domain/activities";
+import { CHANCE_TOTAL, checkinEstimate, returnShare, wheelAverage, type ActivitySettings, type WheelPrize } from "@/domain/activities";
 import { changedRows, money } from "@/domain/confirm";
 import type { PointRule } from "@/domain/points";
 import { useConfirm } from "@/components/admin/confirm";
@@ -31,7 +31,7 @@ function Field({ label, value, onChange, suffix, wide }: { label: string; value:
   );
 }
 
-/** Settings for the lucky wheel and the guessing game, with what they pay back shown live. */
+/** Settings for the lucky wheel, the guessing game and the daily check-in, with what they pay back shown live. */
 export function ActivitiesForm({
   initial,
   pointRule,
@@ -50,17 +50,19 @@ export function ActivitiesForm({
   const [saved, setSaved] = useState(initial);
   const [w, setW] = useState(initial.wheel);
   const [g, setG] = useState(initial.guess);
+  const [c, setC] = useState(initial.checkin);
   // Text as typed, so "0.5" can be typed; numbers are derived from it.
   const [rows, setRows] = useState(() => initial.wheel.prizes.map((p) => ({ amount: baht(p.amount), chance: pct(p.chance) })));
   const prizes: WheelPrize[] = rows.map((r) => ({ amount: toSatang(r.amount), chance: toChance(r.chance) }));
   const total = prizes.reduce((s, p) => s + p.chance, 0);
   const average = wheelAverage(prizes);
   const share = returnShare(average, w.cost, pointRule);
+  const estimate = checkinEstimate(c, { ...w, prizes });
   const guessShare = returnShare(Math.round(g.prize / 100), g.cost, pointRule);
   const onOff = (b: boolean) => (b ? t.common.on : t.common.off);
 
   const save = async () => {
-    const next: ActivitySettings = { wheel: { ...w, prizes }, guess: g };
+    const next: ActivitySettings = { wheel: { ...w, prizes }, guess: g, checkin: c };
     const rowsChanged = changedRows<string>([
       { label: `${ac.wheel} · ${ac.enabled}`, before: onOff(saved.wheel.enabled), after: onOff(next.wheel.enabled) },
       { label: `${ac.wheel} · ${ac.cost}`, before: String(saved.wheel.cost), after: String(next.wheel.cost) },
@@ -83,6 +85,10 @@ export function ActivitiesForm({
         before: saved.guess.lottoIds.map((id) => lottos.find((l) => l.id === id)?.name ?? id).join(", ") || "-",
         after: next.guess.lottoIds.map((id) => lottos.find((l) => l.id === id)?.name ?? id).join(", ") || "-",
       },
+      { label: `${ac.checkin} · ${ac.enabled}`, before: onOff(saved.checkin.enabled), after: onOff(next.checkin.enabled) },
+      { label: `${ac.checkin} · ${ac.pointsUnit}`, before: saved.checkin.rewards.join(", "), after: next.checkin.rewards.join(", ") },
+      { label: `${ac.checkin} · ${ac.withinDays}`, before: String(saved.checkin.withinDays), after: String(next.checkin.withinDays) },
+      { label: `${ac.checkin} · ${ac.minDeposit}`, before: money(saved.checkin.minDeposit), after: money(next.checkin.minDeposit) },
     ]);
     if (rowsChanged.length === 0) {
       toast.info(k.noChanges);
@@ -90,7 +96,10 @@ export function ActivitiesForm({
     }
     const answer = await ask({
       title: k.saveActivities,
-      tone: (!saved.wheel.enabled && next.wheel.enabled) || (!saved.guess.enabled && next.guess.enabled) ? "danger" : "default",
+      tone:
+        (!saved.wheel.enabled && next.wheel.enabled) || (!saved.guess.enabled && next.guess.enabled) || (!saved.checkin.enabled && next.checkin.enabled)
+          ? "danger"
+          : "default",
       details: rowsChanged.map((r): [string, string] => [r.label, `${r.before} → ${r.after}`]),
       note: k.saveActivitiesNote,
     });
@@ -231,6 +240,40 @@ export function ActivitiesForm({
         <p className="mt-3 rounded-control bg-panel px-3 py-2 text-sm">
           {fmt(ac.guessAverage, { amount: money(Math.round(g.prize / 100)) })}
           {guessShare !== null && ` · ${fmt(ac.share, { pct: (guessShare * 100).toFixed(2) })}`}
+        </p>
+      </section>
+
+      <section className="rounded-card border border-line bg-surface p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{ac.checkin}</h2>
+          <label className="inline-flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={c.enabled}
+              onChange={(e) => setC({ ...c, enabled: e.target.checked })}
+              className="size-4 accent-[var(--color-brand)]"
+            />
+            {ac.enabled}
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {c.rewards.map((p, i) => (
+            <Field
+              key={i}
+              label={fmt(ac.checkinDay, { n: i + 1 })}
+              value={String(p)}
+              onChange={(v) => setC({ ...c, rewards: c.rewards.map((x, j) => (j === i ? int(v) : x)) })}
+            />
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Field label={ac.withinDays} value={String(c.withinDays)} onChange={(v) => setC({ ...c, withinDays: int(v) })} />
+          <Field label={ac.minDeposit} value={baht(c.minDeposit)} onChange={(v) => setC({ ...c, minDeposit: toSatang(v) })} suffix="฿" />
+        </div>
+        <p className="mt-1 text-xs text-ink-3">{ac.checkinHint}</p>
+        <p className="mt-3 rounded-control bg-panel px-3 py-2 text-sm">
+          {fmt(ac.checkinEstimate, { points: estimate.points, credit: money(estimate.credit) })}
+          {estimate.share !== null && ` · ${fmt(ac.checkinShare, { pct: (estimate.share * 100).toFixed(2) })}`}
         </p>
       </section>
 

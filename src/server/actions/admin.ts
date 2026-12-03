@@ -6,7 +6,7 @@ import { FLAG_CODES, isLottoSlug } from "@/domain/new-lotto";
 import { parseBkkLocal } from "@/domain/round-input";
 import { isBuiltinGroup, isGroupArt, mayMoveGroup } from "@/domain/lotto-groups";
 import { createGroup, deleteGroup, listGroups, moveGroup, updateGroup } from "@/server/services/lotto-groups";
-import { guessProblem, wheelProblem, type ActivitySettings } from "@/domain/activities";
+import { checkinProblem, guessProblem, wheelProblem, type ActivitySettings } from "@/domain/activities";
 import { isBlockKind } from "@/domain/blocklist";
 import { BANKS } from "@/domain/banks";
 import { addBlock, blockMember, removeBlock, type BlockError, removeBlocks } from "@/server/services/blocklist";
@@ -1238,13 +1238,14 @@ export async function blockMemberAction(userId: number, parts: string[], reason:
 
 /* ---------- point activities ---------- */
 
-/** Lucky wheel and guessing-game settings. Needs promotions.manage; every change is audited. */
+/** Lucky wheel, guessing-game and check-in settings. Needs promotions.manage; every change is audited. */
 export async function saveActivitiesAction(input: ActivitySettings): Promise<ActionResult> {
   const g = await gate("promotions.manage");
   if ("refusal" in g) return g.refusal;
   const w = input?.wheel;
   const q = input?.guess;
-  if (!w || !q) return { ok: false, error: g.e.generic.incomplete };
+  const c = input?.checkin;
+  if (!w || !q || !c) return { ok: false, error: g.e.generic.incomplete };
   const known = new Set((await listLottos({ includeDisabled: true })).map((l) => l.id));
   const next: ActivitySettings = {
     wheel: {
@@ -1264,6 +1265,12 @@ export async function saveActivitiesAction(input: ActivitySettings): Promise<Act
       turnoverX: Number(q.turnoverX),
       lottoIds: [...new Set((Array.isArray(q.lottoIds) ? q.lottoIds : []).map(Number))].filter((id) => known.has(id)),
     },
+    checkin: {
+      enabled: !!c.enabled,
+      rewards: (Array.isArray(c.rewards) ? c.rewards : []).slice(0, 8).map(Number),
+      withinDays: Number(c.withinDays),
+      minDeposit: Number(c.minDeposit),
+    },
   };
   const a = g.e.activities;
   const wheelError = wheelProblem(next.wheel);
@@ -1275,6 +1282,11 @@ export async function saveActivitiesAction(input: ActivitySettings): Promise<Act
   if (guessError) {
     const m = { cost: a.badCost, prize: a.badPrize, limit: a.badMax, budget: a.badBudget, turnover: a.badTurnover, lottos: a.badLottos } as const;
     return { ok: false, error: m[guessError] };
+  }
+  const checkinError = checkinProblem(next.checkin);
+  if (checkinError) {
+    const m = { rewards: a.badCheckinPoints, days: a.badCheckinDays, deposit: a.badCheckinDeposit } as const;
+    return { ok: false, error: m[checkinError] };
   }
   const current = await getSetting("activities");
   await setSetting("activities", next);

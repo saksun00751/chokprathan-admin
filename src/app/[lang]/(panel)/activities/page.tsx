@@ -64,6 +64,39 @@ async function ActivitiesBody() {
         </Table>
       </section>
 
+      <section aria-labelledby="act-checkins">
+        <SectionTitle id="act-checkins">{ac.checkin}</SectionTitle>
+        {data.checkins === null ? (
+          <p className="rounded-card border border-warning bg-warning-soft px-4 py-3 text-sm">{ac.notReady}</p>
+        ) : (
+          <Table minWidth={420}>
+            <thead>
+              <tr>
+                <Th>{ac.period}</Th>
+                <Th align="right">{ac.checkins}</Th>
+                <Th align="right">{ac.pointsGiven}</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {[
+                { label: ac.today, s: data.checkins.today },
+                { label: ac.week, s: data.checkins.week },
+              ].map((r) => (
+                <tr key={r.label}>
+                  <Td>{r.label}</Td>
+                  <Td align="right" className="tnum">
+                    {r.s.n.toLocaleString("en-US")}
+                  </Td>
+                  <Td align="right" className="tnum">
+                    {r.s.points.toLocaleString("en-US")}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </section>
+
       <section aria-labelledby="act-wins">
         <SectionTitle id="act-wins">{ac.recentWins}</SectionTitle>
         {data.wins.length === 0 ? (
