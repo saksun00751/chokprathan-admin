@@ -21,7 +21,7 @@ export type WhatsNewKey =
   | "gameCallbackUrl" | "gameSyncRetry" | "gameArchive" | "memberGameUser"
   | "memberList" | "memberPage" | "memberAdjust" | "memberTxActor" | "memberUnblock" | "memberDanger"
   | "memberGameLobby" | "memberGameIcon" | "gameIcon" | "gameIconBulk"
-  | "memberGameTiles" | "memberGameTab" | "memberOpenBrowser";
+  | "memberGameTiles" | "memberGameTab" | "memberOpenBrowser" | "memberGameLanguage";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -42,6 +42,7 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-03",
     items: [
+      { key: "memberGameLanguage", area: "member", kind: "changed" },
       { key: "memberGameTiles", area: "member", kind: "changed" },
       { key: "memberGameTab", area: "member", kind: "changed" },
       { key: "memberOpenBrowser", area: "member", kind: "added" },

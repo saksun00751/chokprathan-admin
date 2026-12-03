@@ -7,9 +7,6 @@ import type { LaunchFailure, LaunchRequest } from "@/server/launch-api";
 import { isBlocked, memberIdentity } from "./blocklist";
 import { limitShared } from "./ratelimit";
 
-/** The aggregator's languages; Lao and Khmer fall back to English. */
-const LANGUAGE: Record<LaunchRequest["language"], string> = { th: "th", en: "en", my: "my", lo: "en", km: "en" };
-
 /** A game URL for a member. Checked again here: the member site's word is not enough. */
 export async function launchForMember(r: LaunchRequest): Promise<{ ok: true; url: string } | { ok: false; error: LaunchFailure }> {
   if (!(await limitShared(`game-launch:${r.userId}`, 12, 60_000)).ok || !(await limitShared("game-launch:all", 600, 60_000)).ok)
@@ -30,7 +27,7 @@ export async function launchForMember(r: LaunchRequest): Promise<{ ok: true; url
       gameCode: r.gameCode,
       isMobileLogin: r.mobile,
       sessionToken: randomUUID(),
-      language: LANGUAGE[r.language],
+      language: r.language,
       callbackUrl: site ? `${site}/games` : undefined,
     });
     return { ok: true, url };
