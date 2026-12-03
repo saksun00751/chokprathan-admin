@@ -109,6 +109,8 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      memberCheckin: "Daily check-in for points on a 7-day streak, for members who meet the deposit condition",
+      checkinSettings: "Set up the daily check-in and see its figures on the activities page (off until switched on)",
       memberGameLanguage: "Games are requested in Lao and Khmer when the member uses them, instead of English (some providers may not support them)",
       memberGameTiles: "Games page: providers show as large icons with bold names instead of cards",
       memberGameTab: "Games open in a new tab; the game list stays, and the balance updates on return",
