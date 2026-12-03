@@ -109,6 +109,7 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      memberHomeTidy: "Tidier home page: the wallet comes first, and a message shows when there are no results yet",
       memberShop: "A point shop where members exchange points for credit with turnover, paid at once",
       shopSettings: "Set up the point shop's packages and limits, with its figures, on the activities page (off until switched on)",
       activitySaveEach: "Each activity now has its own save button",
