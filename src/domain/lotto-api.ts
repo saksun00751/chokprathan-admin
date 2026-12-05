@@ -33,6 +33,15 @@ export function standardBoxes(number: string, under: string) {
   return /^\d{3,7}$/.test(number) && /^\d{2}$/.test(under) ? { top3: number.slice(-3), bottom2: under } : null;
 }
 
+/**
+ * The result boxes an answer fills, by format. The government lottery gets its first prize and bottom
+ * two only: the API has neither the front nor the back threes, so staff type those.
+ */
+export function apiBoxes(format: ResultFormat, number: string, under: string) {
+  if (format === "standard") return standardBoxes(number, under);
+  return format === "thai_gov" && /^\d{6}$/.test(number) && /^\d{2}$/.test(under) ? { first6: number, bottom2: under } : null;
+}
+
 export const wantedDate = (drawAt: number, dayOffset: number) => addDays(dayKey(drawAt), dayOffset);
 
 /** Minutes between two "HH:MM" times, the short way round the clock. */
@@ -47,7 +56,7 @@ export function clockGap(a: string, b: string): number | null {
   return Math.min(d, 1440 - d);
 }
 
-export const mayLink = (format: ResultFormat, kind: Schedule["kind"]) => format === "standard" && kind !== "interval";
+export const mayLink = (format: ResultFormat, kind: Schedule["kind"]) => (format === "standard" || format === "thai_gov") && kind !== "interval";
 
 export interface Waiting { round_id: number; draw_at: number; slug: string; day_offset: number }
 export interface Kept { round_id: number; slug: string; number: string | null; under_digits: string | null; canceled: number }

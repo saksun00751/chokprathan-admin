@@ -115,6 +115,7 @@ export function BulkResults({ rows, groups }: { rows: Row[]; groups: LottoGroupI
         {r.api && (
           <div className="mt-2">
             <ApiResultNote
+              rest={r.format === "thai_gov"}
               api={r.api}
               source={view(r).source}
               tick={ticks[r.id]}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { bkkMs } from "@/core/rules/time";
-import { changedRows, clockGap, latestOf, refetchOutcome, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
+import { apiBoxes, changedRows, clockGap, latestOf, refetchOutcome, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
 
 const entry = (en: string, result: unknown) => ({ en, th: "ก", time: "17:30", result });
 
@@ -45,11 +45,12 @@ describe("the result API", () => {
     expect(clockGap("x", "00:10")).toBeNull();
   });
 
-  test("links only standard lotteries that draw once a day", () => {
+  test("links only lotteries it can fill that draw once a day", () => {
     expect(mayLink("standard", "weekly")).toBe(true);
     expect(mayLink("standard", "interval")).toBe(false);
     expect(mayLink("laos4", "weekly")).toBe(false);
-    expect(mayLink("thai_gov", "monthly")).toBe(false);
+    expect(mayLink("thai_gov", "monthly")).toBe(true);
+    expect(mayLink("thai_gov", "interval")).toBe(false);
   });
 });
 
@@ -105,5 +106,18 @@ describe("what \"fetch again\" tells staff", () => {
 
   test("counts what came", () => {
     expect(refetchOutcome({ ...base, waiting: 2, calls: 1, stored: 1 })).toBe("refetched");
+  });
+});
+
+describe("the boxes the API can fill", () => {
+  test("are the first prize and the bottom two of the government lottery, never its front or back threes", () => {
+    expect(apiBoxes("thai_gov", "272375", "83")).toEqual({ first6: "272375", bottom2: "83" });
+    for (const bad of ["72375", "1272375", "N/A"]) expect(apiBoxes("thai_gov", bad, "83")).toBeNull();
+    expect(apiBoxes("thai_gov", "272375", "8")).toBeNull();
+  });
+
+  test("stay as before for the other formats", () => {
+    expect(apiBoxes("standard", "89025", "58")).toEqual({ top3: "025", bottom2: "58" });
+    expect(apiBoxes("laos4", "63882", "63")).toBeNull();
   });
 });

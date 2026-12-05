@@ -36,3 +36,24 @@ describe("what a result form shows", () => {
     expect(fetchedKey({ ...changed, latest: { ...changed.latest, number: "89027" } })).not.toBe(fetchedKey(changed));
   });
 });
+
+describe("the government lottery form", () => {
+  const gov: Fetched = { ...fetched, number: "272375", under: "83" };
+  const part = boxesOf("thai_gov", gov);
+
+  test("is filled in part", () => {
+    expect(part).toEqual({ first6: "272375", bottom2: "83" });
+    expect(shownValues(undefined, part, false)).toEqual({ values: { ...EMPTY_RESULT, first6: "272375", bottom2: "83" }, source: "api", send: false });
+  });
+
+  test("still needs the tick after staff type the threes the API does not have", () => {
+    const typed = { ...EMPTY_RESULT, first6: "272375", bottom2: "83", f1: "123", f2: "456", b1: "789", b2: "012" };
+    expect(shownValues(typed, part, false)).toEqual({ values: typed, source: "api", send: false });
+    expect(shownValues(typed, part, true)).toEqual({ values: typed, source: "api", send: true });
+  });
+
+  test("counts as edited once a fetched number is changed", () => {
+    const typed = { ...EMPTY_RESULT, first6: "272376", bottom2: "83" };
+    expect(shownValues(typed, part, false)).toEqual({ values: typed, source: "edited", send: true });
+  });
+});

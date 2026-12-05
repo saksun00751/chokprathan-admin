@@ -25,7 +25,7 @@ export type WhatsNewKey =
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
   | "memberHomeTidy" | "memberCheckinCards"
-  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy";
+  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -48,6 +48,7 @@ export const RELEASES: readonly Release[] = [
     items: [
       { key: "apiResults", area: "admin", kind: "added", link: { href: "/results", need: "rounds.result" } },
       { key: "apiLink", area: "admin", kind: "added", link: { href: "/lottos", need: "lottos.manage" } },
+      { key: "apiGov", area: "admin", kind: "added", link: { href: "/lottos", need: "lottos.manage" } },
       { key: "apiRefetchWhy", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } },
       { key: "drawTimeHint", area: "admin", kind: "added", link: { href: "/lottos", need: "lottos.manage" } },
     ],

@@ -120,6 +120,16 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     expect(await getSyncStatus()).toEqual({ last_try_at: now, last_ok_at: null, last_error: "HTTP 500" });
   });
 
+  test("links the government lottery and keeps its first prize", async () => {
+    const gov = await addLotto("gov", "thai_gov");
+    expect(await link(gov)).toEqual({ ok: true });
+    lotto = gov;
+    const draw = await addRound("2026-12-04", now - 60_000);
+    answer = { number: "272375", under: "83" };
+    await sync(now);
+    expect(await fetchedFor([draw])).toMatchObject([{ number: "272375", under_digits: "83" }]);
+  });
+
   test("links only lotteries it can fill, with a usable code", async () => {
     expect(await link(await addLotto("lao", "laos4"))).toEqual({ ok: false, reason: "notEligible" });
     expect(await saveLink(lotto, { slug: "a b", dayOffset: 0, enabled: true }, STAFF, now)).toEqual({ ok: false, reason: "badSlug" });

@@ -93,7 +93,7 @@ export function ResultForm({ roundId, format, round, api }: { roundId: number; f
           {field("bottom2", rf.bottom2, 2)}
         </div>
       )}
-      {api && <ApiResultNote api={api} source={source} tick={tick} onTick={setTick} label={round} />}
+      {api && <ApiResultNote rest={format === "thai_gov"} api={api} source={source} tick={tick} onTick={setTick} label={round} />}
       <Button type="submit" loading={pending} disabled={!ready}>
         {c.submit}
       </Button>

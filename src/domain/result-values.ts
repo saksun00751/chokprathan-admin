@@ -1,5 +1,5 @@
 import type { ResultFormat } from "@/core/rules/types";
-import { standardBoxes } from "./lotto-api";
+import { apiBoxes } from "./lotto-api";
 
 /** What a result form holds while staff type: one string per box. */
 export type ResultValues = { top3: string; bottom2: string; top4: string; first6: string; f1: string; f2: string; b1: string; b2: string };
@@ -17,10 +17,10 @@ export interface Fetched {
   latest: { number: string | null; under: string | null; canceled: boolean } | null;
 }
 
-type Boxes = { top3: string; bottom2: string };
+/** The boxes the API fills; the rest of the form is typed by staff. */
+type Boxes = Partial<ResultValues>;
 
-export const boxesOf = (format: ResultFormat, f: Fetched | null): Boxes | null =>
-  format === "standard" && f && !f.canceled && f.number && f.under ? standardBoxes(f.number, f.under) : null;
+export const boxesOf = (format: ResultFormat, f: Fetched | null): Boxes | null => (f && !f.canceled && f.number && f.under ? apiBoxes(format, f.number, f.under) : null);
 
 /** A tick belongs to one answer of the API: when this changes, staff must look again. */
 export const fetchedKey = (f: Fetched) => `${f.number}/${f.under}/${f.canceled}/${f.changed}/${f.latest?.number}/${f.latest?.under}/${f.latest?.canceled}`;
@@ -31,7 +31,7 @@ export const fetchedKey = (f: Fetched) => `${f.number}/${f.under}/${f.canceled}/
  */
 export function shownValues(typed: ResultValues | undefined, boxes: Boxes | null, checked: boolean): { values: ResultValues; source: "api" | "edited" | "typed"; send: boolean } {
   if (!boxes) return { values: typed ?? EMPTY_RESULT, source: "typed", send: true };
-  const same = !typed || (typed.top3 === boxes.top3 && typed.bottom2 === boxes.bottom2);
+  const same = !typed || (Object.keys(boxes) as (keyof ResultValues)[]).every((k) => typed[k] === boxes[k]);
   if (same) return { values: typed ?? { ...EMPTY_RESULT, ...boxes }, source: "api", send: checked };
   return { values: typed, source: "edited", send: true };
 }

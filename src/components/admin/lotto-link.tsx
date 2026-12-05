@@ -5,7 +5,7 @@ import { useConfirm } from "@/components/admin/confirm";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
-import { clockGap, mayLink, standardBoxes, type ApiEntry } from "@/domain/lotto-api";
+import { apiBoxes, clockGap, mayLink, type ApiEntry } from "@/domain/lotto-api";
 import { drawClock } from "@/domain/draw-time";
 import { useI18n } from "@/i18n/client";
 import { fmt } from "@/i18n/format";
@@ -40,7 +40,7 @@ export function LottoLink({ lotto, links }: { lotto: Lotto; links: LottoLinkInfo
   const status = !saved ? a.unlinked : fmt(saved.enabled ? a.linked : a.linkedOff, { slug: saved.slug });
   const may = mayLink(lotto.format, lotto.schedule.kind);
   const entry = loaded?.entries.find((e) => e.slug === slug);
-  const boxes = entry?.result && !entry.result.canceled ? standardBoxes(entry.result.number, entry.result.under) : null;
+  const boxes = entry?.result && !entry.result.canceled ? apiBoxes(lotto.format, entry.result.number, entry.result.under) : null;
   const ours = drawClock(lotto.schedule, lotto.resultDelayMin)?.time;
   const gap = entry && ours ? clockGap(entry.time, ours) : null;
   const others = links.filter((l) => l.lottoId !== lotto.id && l.enabled && l.slug === slug);
@@ -50,8 +50,9 @@ export function LottoLink({ lotto, links }: { lotto: Lotto; links: LottoLinkInfo
       const r = await loadApiEntriesAction();
       if (!r.ok) return void toast.error(r.error);
       setLoaded(r.data);
-      // Suggested by the Thai name, never saved by itself.
-      if (!saved) setSlug((now) => now || r.data.entries.find((e) => squash(e.th) === squash(lotto.name))?.slug || "");
+      // Suggested by the Thai name, never saved by itself. The API calls the government lottery "goverment" (its spelling).
+      const suggested = (e: ApiEntry) => (lotto.format === "thai_gov" ? e.slug === "goverment" : squash(e.th) === squash(lotto.name));
+      if (!saved) setSlug((now) => now || r.data.entries.find(suggested)?.slug || "");
     });
 
   const save = async () => {
@@ -120,7 +121,7 @@ export function LottoLink({ lotto, links }: { lotto: Lotto; links: LottoLinkInfo
                 ) : (
                   <>
                     <p>{fmt(a.sample, { date: loaded.date, number: entry.result.number, under: entry.result.under })}</p>
-                    {boxes && <p className="font-semibold">{fmt(a.fills, boxes)}</p>}
+                    {boxes && <p className="font-semibold">{fmt("first6" in boxes ? a.fillsGov : a.fills, boxes)}</p>}
                   </>
                 )
               ) : (

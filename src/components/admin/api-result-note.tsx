@@ -25,6 +25,7 @@ export function ApiResultNote({
   onTick,
   roundHref,
   label,
+  rest,
 }: {
   api: Fetched;
   source: "api" | "edited" | "typed";
@@ -35,6 +36,8 @@ export function ApiResultNote({
   roundHref?: string;
   /** lottery and round, read out with the tick */
   label: string;
+  /** the form has boxes the API cannot fill */
+  rest?: boolean;
 }) {
   const { lang, t } = useI18n();
   const a = t.admin.ops.results.api;
@@ -53,6 +56,7 @@ export function ApiResultNote({
       ) : (
         <p className="tnum text-xs text-ink-2">{fmt(source === "edited" ? a.edited : a.fromApi, values)}</p>
       )}
+      {rest && !api.canceled && <p className="text-xs font-medium">{a.typeThrees}</p>}
       {api.changed && <ApiChanged api={api} />}
       {source === "api" && (
         <label className="inline-flex items-center gap-2 font-medium">
