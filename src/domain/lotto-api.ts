@@ -65,11 +65,29 @@ export function pickStores(waiting: Waiting[], date: string, entries: ApiEntry[]
   });
 }
 
-export function changedRows(kept: Kept[], date: string, entries: ApiEntry[]) {
+/** Kept rows the API has an answer for now, and whether it still says the same. */
+export function comparedRows(kept: Kept[], date: string, entries: ApiEntry[]) {
   return kept.flatMap((k) => {
     const r = drawnOn(entries, k.slug, date);
     if (!r) return [];
     const same = r.canceled ? k.canceled === 1 : k.canceled === 0 && k.number === r.number && k.under_digits === r.under;
-    return same ? [] : [{ roundId: k.round_id, slug: k.slug }];
+    return [{ roundId: k.round_id, slug: k.slug, same }];
   });
+}
+
+export const changedRows = (kept: Kept[], date: string, entries: ApiEntry[]) =>
+  comparedRows(kept, date, entries).flatMap(({ roundId, slug, same }) => (same ? [] : [{ roundId, slug }]));
+
+/** The numbers inside an entry kept as text, as the API gave it. */
+export function latestOf(raw: string | null): { number: string | null; under: string | null; canceled: boolean } | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(raw ?? "null");
+  } catch {
+    return null;
+  }
+  const r = z.object({ result: resultSchema }).safeParse(body);
+  if (!r.success) return null;
+  const { isCanceled, number, under } = r.data.result;
+  return { number: isCanceled ? null : number, under: isCanceled ? null : under, canceled: isCanceled };
 }

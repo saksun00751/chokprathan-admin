@@ -13,6 +13,8 @@ export interface Fetched {
   fetchedAt: number;
   /** the API has since answered differently */
   changed: boolean;
+  /** what it answers now, once it has changed; null while unchanged or unreadable */
+  latest: { number: string | null; under: string | null; canceled: boolean } | null;
 }
 
 type Boxes = { top3: string; bottom2: string };
@@ -21,7 +23,7 @@ export const boxesOf = (format: ResultFormat, f: Fetched | null): Boxes | null =
   format === "standard" && f && !f.canceled && f.number && f.under ? standardBoxes(f.number, f.under) : null;
 
 /** A tick belongs to one answer of the API: when this changes, staff must look again. */
-export const fetchedKey = (f: Fetched) => `${f.number}/${f.under}/${f.canceled}/${f.changed}`;
+export const fetchedKey = (f: Fetched) => `${f.number}/${f.under}/${f.canceled}/${f.changed}/${f.latest?.number}/${f.latest?.under}/${f.latest?.canceled}`;
 
 /**
  * What the boxes show and whether they may be sent. A fetched value alone is never sent: staff tick it

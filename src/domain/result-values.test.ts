@@ -3,7 +3,7 @@ import { boxesOf, EMPTY_RESULT, fetchedKey, shownValues, type Fetched } from "./
 
 const boxes = { top3: "025", bottom2: "58" };
 const filled = { ...EMPTY_RESULT, ...boxes };
-const fetched: Fetched = { number: "89025", under: "58", canceled: false, fetchedAt: 1, changed: false };
+const fetched: Fetched = { number: "89025", under: "58", canceled: false, fetchedAt: 1, changed: false, latest: null };
 
 describe("what a result form shows", () => {
   test("shows fetched numbers but does not send them until staff tick them", () => {
@@ -32,5 +32,7 @@ describe("what a result form shows", () => {
   test("drops an earlier tick when the API changes its answer", () => {
     expect(fetchedKey({ ...fetched, changed: true })).not.toBe(fetchedKey(fetched));
     expect(fetchedKey({ ...fetched, number: "89026" })).not.toBe(fetchedKey(fetched));
+    const changed = { ...fetched, changed: true, latest: { number: "89026", under: "58", canceled: false } };
+    expect(fetchedKey({ ...changed, latest: { ...changed.latest, number: "89027" } })).not.toBe(fetchedKey(changed));
   });
 });

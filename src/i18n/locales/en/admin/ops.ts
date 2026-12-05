@@ -327,6 +327,8 @@ export const ops: typeof th = {
       canceled: "The API reports no draw. Check the announcement, then handle it on the round page",
       openRound: "Open the round",
       changed: "The API changed this result after the first fetch. Check the official announcement",
+      changedValues: "First fetched {first} → now {latest}",
+      noDraw: "no draw",
       changedPaid: "Paid rounds whose API result has changed",
       changedPaidHint: "Check the announcement. If what was paid is wrong, use the correction on the round page",
       lastOk: "Last successful fetch {time}",

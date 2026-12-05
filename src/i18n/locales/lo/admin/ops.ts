@@ -327,6 +327,8 @@ export const ops: typeof th = {
       canceled: "API ແຈ້ງງົດອອກຜົນ ກວດກັບປະກາດແລ້ວຈັດການທີ່ໜ້າງວດ",
       openRound: "ເປີດໜ້າງວດ",
       changed: "ຜົນໃນ API ປ່ຽນຫຼັງດຶງຄັ້ງທຳອິດ ກວດກັບປະກາດທາງການ",
+      changedValues: "ດຶງຄັ້ງທຳອິດ {first} → ລ່າສຸດ {latest}",
+      noDraw: "ງົດອອກຜົນ",
       changedPaid: "ງວດທີ່ຈ່າຍແລ້ວແຕ່ຜົນໃນ API ປ່ຽນ",
       changedPaidHint: "ກວດກັບປະກາດ ຖ້າຜົນທີ່ຈ່າຍຜິດໃຫ້ໃຊ້ການແກ້ຜົນໃນໜ້າງວດ",
       lastOk: "ດຶງສຳເລັດລ່າສຸດ {time}",

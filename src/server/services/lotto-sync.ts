@@ -1,5 +1,5 @@
 import "server-only";
-import { changedRows, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
+import { comparedRows, latestOf, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
 import { q, q1, run, withLock } from "@/server/db";
 import type { Fetched } from "@/domain/result-values";
 import { fetchApiDay, lottoApiConfigured } from "@/server/lotto-api";
@@ -83,8 +83,11 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
       stored++;
     }
     const kept = await q<Kept>("SELECT round_id, slug, number, under_digits, canceled FROM lotto_api_results WHERE api_date = ?", date);
-    for (const c of changedRows(kept, date, answer.entries))
-      await run("UPDATE lotto_api_results SET changed_at = COALESCE(changed_at, ?), latest_raw = ? WHERE round_id = ?", now, answer.raw.get(c.slug) ?? "{}", c.roundId);
+    for (const c of comparedRows(kept, date, answer.entries)) {
+      const raw = answer.raw.get(c.slug) ?? "{}";
+      if (c.same) await run("UPDATE lotto_api_results SET latest_raw = ? WHERE round_id = ? AND changed_at IS NOT NULL", raw, c.roundId);
+      else await run("UPDATE lotto_api_results SET changed_at = COALESCE(changed_at, ?), latest_raw = ? WHERE round_id = ?", now, raw, c.roundId);
+    }
   }
   await run(
     `INSERT INTO lotto_api_sync (id, last_try_at, last_ok_at, last_error) VALUES (1, ?, ?, ?)
@@ -119,7 +122,7 @@ export async function saveLink(lottoId: number, v: { slug: string; dayOffset: 0 
   return { ok: true as const };
 }
 
-export interface FetchedRow { round_id: number; number: string | null; under_digits: string | null; canceled: number; fetched_at: number; changed_at: number | null }
+export interface FetchedRow { round_id: number; number: string | null; under_digits: string | null; canceled: number; fetched_at: number; changed_at: number | null; latest_raw: string | null }
 
 /** What was fetched for these rounds, only while their lottery is still linked to the same entry. */
 export async function fetchedFor(roundIds: number[]): Promise<FetchedRow[]> {
@@ -127,7 +130,7 @@ export async function fetchedFor(roundIds: number[]): Promise<FetchedRow[]> {
   return optional(
     () =>
       q<FetchedRow>(
-        `SELECT f.round_id, f.number, f.under_digits, f.canceled, f.fetched_at, f.changed_at
+        `SELECT f.round_id, f.number, f.under_digits, f.canceled, f.fetched_at, f.changed_at, f.latest_raw
          FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id JOIN lotto_api_links k ON k.lotto_id = r.lotto_id AND k.slug = f.slug AND k.enabled = 1
          WHERE f.round_id IN (${roundIds.map(() => "?").join(",")})`,
         ...roundIds,
@@ -148,4 +151,4 @@ export const changedResulted = (now: number) =>
     [],
   );
 
-export const toFetched = (f: FetchedRow): Fetched => ({ number: f.number, under: f.under_digits, canceled: f.canceled === 1, fetchedAt: f.fetched_at, changed: f.changed_at !== null });
+export const toFetched = (f: FetchedRow): Fetched => ({ number: f.number, under: f.under_digits, canceled: f.canceled === 1, fetchedAt: f.fetched_at, changed: f.changed_at !== null, latest: f.changed_at === null ? null : latestOf(f.latest_raw) });

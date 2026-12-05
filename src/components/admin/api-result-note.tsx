@@ -5,6 +5,18 @@ import { fetchedKey, type Fetched } from "@/domain/result-values";
 import { useI18n } from "@/i18n/client";
 import { fmt, formatDateTime } from "@/i18n/format";
 
+/** The warning that the API has answered differently, with what it said first and what it says now. */
+export function ApiChanged({ api, className }: { api: Fetched; className?: string }) {
+  const { t } = useI18n();
+  const a = t.admin.ops.results.api;
+  const say = (v: { number: string | null; under: string | null; canceled: boolean } | null) => (!v ? "-" : v.canceled ? a.noDraw : `${v.number ?? "-"} · ${v.under ?? "-"}`);
+  return (
+    <p role="alert" className={`font-medium text-danger ${className ?? ""}`}>
+      {a.changed} <span className="tnum block">{fmt(a.changedValues, { first: say(api), latest: say(api.latest) })}</span>
+    </p>
+  );
+}
+
 /** Under a result form: what the API said, and the tick without which its numbers are not sent. */
 export function ApiResultNote({
   api,
@@ -41,7 +53,7 @@ export function ApiResultNote({
       ) : (
         <p className="tnum text-xs text-ink-2">{fmt(source === "edited" ? a.edited : a.fromApi, values)}</p>
       )}
-      {api.changed && <p className="font-medium text-danger">{a.changed}</p>}
+      {api.changed && <ApiChanged api={api} />}
       {source === "api" && (
         <label className="inline-flex items-center gap-2 font-medium">
           <input

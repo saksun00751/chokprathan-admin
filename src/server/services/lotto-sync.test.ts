@@ -3,7 +3,7 @@ import { bkkMs } from "@/core/rules/time";
 import { invalidate } from "@/server/cache";
 import { q, q1, run } from "@/server/db";
 import { hasTestDb, resetDb } from "@/test/db";
-import { changedResulted, fetchedFor, getSyncStatus, saveLink, syncResults } from "./lotto-sync";
+import { changedResulted, fetchedFor, getSyncStatus, saveLink, syncResults, toFetched } from "./lotto-sync";
 
 const STAFF = 1;
 const now = bkkMs(2026, 12, 4, 18, 0);
@@ -81,6 +81,20 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     expect((await sync(now + 1000, true)).calls).toBe(1);
     expect(await fetchedFor([round])).toMatchObject([{ number: "89025", under_digits: "58", changed_at: now + 1000 }]);
     expect(await q1("SELECT status FROM rounds WHERE id = ?", round)).toEqual({ status: "scheduled" });
+  });
+
+  test("shows what the API says now, also after it changes back", async () => {
+    await link();
+    await sync(now);
+    const latest = async () => toFetched((await fetchedFor([round]))[0]).latest;
+    expect(await latest()).toBeNull();
+    answer = { number: "89026", under: "58" };
+    await sync(now + 1000, true);
+    expect(await latest()).toEqual({ number: "89026", under: "58", canceled: false });
+    answer = { number: "89025", under: "58" };
+    await sync(now + 2000, true);
+    expect(await latest()).toEqual({ number: "89025", under: "58", canceled: false });
+    expect(await fetchedFor([round])).toMatchObject([{ changed_at: now + 1000 }]);
   });
 
   test("lists a paid round whose result the API then changed", async () => {

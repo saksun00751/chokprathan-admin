@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ApiChanged } from "@/components/admin/api-result-note";
 import { CorrectionPanel } from "@/components/admin/correction-panel";
 import { ApplyConfigButton, CancelRoundButton, CloseRoundButton, ExposurePanel, ResultForm } from "@/components/admin/round-tools";
 import { Figure, PHASE_TONE } from "@/components/admin/ui";
@@ -101,11 +102,7 @@ async function RoundBody({ params }: Pick<PageProps<"/[lang]/rounds/[roundId]">,
             {round.result ? (
               <>
                 <ResultDigits format={lotto.format} result={round.result} />
-                {data.api?.changed && (
-                  <p role="alert" className="mt-3 text-sm font-medium text-danger">
-                    {t.admin.ops.results.api.changed} (API: {data.api.number ?? "-"} · {data.api.under ?? "-"})
-                  </p>
-                )}
+                {data.api?.changed && <ApiChanged api={data.api} className="mt-3 text-sm" />}
                 {round.resultedAt && <p className="mt-3 text-xs text-ink-3">{fmt(rd.resultedAt, { time: formatDateTime(round.resultedAt, lang) })}</p>}
               </>
             ) : round.phase === "closed" ? (

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { bkkMs } from "@/core/rules/time";
-import { changedRows, clockGap, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
+import { changedRows, clockGap, latestOf, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
 
 const entry = (en: string, result: unknown) => ({ en, th: "ก", time: "17:30", result });
 
@@ -77,5 +77,18 @@ describe("what a fetched day changes", () => {
     expect(changedRows(off, "2026-12-04", drawn("89025", "58"))).toEqual([{ roundId: 7, slug: "a" }]);
     expect(changedRows(off, "2026-12-04", drawn("N/A", "N/A", "2026-12-04", true))).toEqual([]);
     expect(changedRows(kept, "2026-12-04", drawn("11111", "11", "2026-12-03"))).toEqual([]);
+  });
+});
+
+describe("the answer kept after a change", () => {
+  const raw = (result: unknown) => JSON.stringify(entry("a", result));
+
+  test("gives the numbers the API says now", () => {
+    expect(latestOf(raw({ number: "89026", under: "58", date: "2026-12-04", isCanceled: false }))).toEqual({ number: "89026", under: "58", canceled: false });
+    expect(latestOf(raw({ number: "N/A", under: "N/A", date: "2026-12-04", isCanceled: true }))).toEqual({ number: null, under: null, canceled: true });
+  });
+
+  test("is unknown when nothing readable was kept", () => {
+    for (const bad of [null, "{}", "not json", "null", raw({ number: "x" })]) expect(latestOf(bad)).toBeNull();
   });
 });
