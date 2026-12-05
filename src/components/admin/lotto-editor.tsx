@@ -24,7 +24,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { saveLottoAction } from "@/server/actions/admin";
 import type { Lotto } from "@/server/services/lottos";
-import { ScheduleFields, scheduleText, TextField } from "./schedule-fields";
+import { DrawTimeHint, ScheduleFields, scheduleText, TextField } from "./schedule-fields";
 import { TierEditor } from "./tier-editor";
 
 const TABS = ["general", "schedule", "rates"] as const;
@@ -311,6 +311,7 @@ function LottoForm({ lotto, groups, rates, risk }: Shared & { lotto: Lotto }) {
             className="tnum h-10 rounded-control border border-line-strong px-3 text-right"
           />
         </label>
+        <DrawTimeHint schedule={schedule} delayMin={delay} />
       </div>
 
       <div role="tabpanel" hidden={tab !== "rates"}>

@@ -109,6 +109,7 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      drawTimeHint: "Lottery settings now show the result time worked out from the closing time",
       memberCheckinCards: "Daily check-in now shows a card for each of the 7 days, on the home and activities pages",
       memberHomeTidy: "Tidier home page: the wallet comes first, and a message shows when there are no results yet",
       memberShop: "A point shop where members exchange points for credit with turnover, paid at once",
@@ -479,6 +480,9 @@ export const ops: typeof th = {
     name: "Full name",
     shortName: "Short name",
     delay: "Result after closing (min)",
+    drawAt: "Result due at {time}",
+    drawFirstAt: "First round result due at {time}",
+    drawNextDay: "{time} the next day",
     enabled: "Open for betting",
     schedule: "Draw schedule",
     firstClose: "First round closes",

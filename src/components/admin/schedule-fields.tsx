@@ -1,6 +1,7 @@
 "use client";
 
 import type { Schedule } from "@/core/rules/types";
+import { drawClock } from "@/domain/draw-time";
 import { useI18n } from "@/i18n/client";
 import type { Dict } from "@/i18n/dictionaries";
 import { fmt } from "@/i18n/format";
@@ -101,6 +102,16 @@ export function ScheduleFields({ schedule, onChange, note }: { schedule: Schedul
       {note && <p className="mt-3 text-xs text-ink-3">{note}</p>}
     </fieldset>
   );
+}
+
+/** When the result is due, worked out from the closing time and the delay typed beside it. */
+export function DrawTimeHint({ schedule, delayMin }: { schedule: Schedule; delayMin: number }) {
+  const { t } = useI18n();
+  const lo = t.admin.ops.lottos;
+  const draw = drawClock(schedule, delayMin);
+  if (!draw) return null;
+  const time = draw.nextDay ? fmt(lo.drawNextDay, { time: draw.time }) : draw.time;
+  return <p className="tnum text-sm font-medium text-ink-2">{fmt(schedule.kind === "interval" ? lo.drawFirstAt : lo.drawAt, { time })}</p>;
 }
 
 export function TextField({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {

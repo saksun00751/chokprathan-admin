@@ -15,7 +15,7 @@ import { lottoName } from "@/i18n/labels";
 import { cn } from "@/lib/cn";
 import { createLottoAction } from "@/server/actions/admin";
 import type { Lotto } from "@/server/services/lottos";
-import { ScheduleFields, scheduleText } from "./schedule-fields";
+import { DrawTimeHint, ScheduleFields, scheduleText } from "./schedule-fields";
 
 const FORMATS: ResultFormat[] = ["standard", "thai_gov", "laos4"];
 const STEPS = ["info", "schedule", "review"] as const;
@@ -244,6 +244,7 @@ export function AddLotto({ groups, lottos }: { groups: LottoGroupInfo[]; lottos:
                     className="tnum max-w-40 text-right"
                   />
                 </Field>
+                <DrawTimeHint schedule={v.schedule} delayMin={v.resultDelayMin} />
                 {checked && timing && (
                   <p role="alert" className="rounded-control bg-danger-soft px-3 py-2.5 text-sm text-danger">
                     {al.errors[timing]}

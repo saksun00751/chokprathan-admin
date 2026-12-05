@@ -109,6 +109,7 @@ export const ops: typeof th = {
     areas: { member: "ໜ້າບ້ານ", admin: "ຫຼັງບ້ານ" },
     kinds: { added: "ເພີ່ມ", changed: "ແກ້ໄຂ", removed: "ເອົາອອກ" },
     items: {
+      drawTimeHint: "ໜ້າຕັ້ງຄ່າຫວຍສະແດງເວລາອອກຜົນທີ່ຄິດໄລ່ຈາກເວລາປິດຮັບ",
       memberCheckinCards: "ເຊັກອິນລາຍວັນສະແດງເປັນບັດຄົບ 7 ມື້ ທີ່ໜ້າທຳອິດ ແລະ ໜ້າກິດຈະກຳ",
       memberHomeTidy: "ຈັດໜ້າທຳອິດໃໝ່ ກະເປົາເງິນຢູ່ເທິງສຸດ ແລະ ມີຂໍ້ຄວາມເມື່ອຍັງບໍ່ມີຜົນລາງວັນ",
       memberShop: "ຮ້ານແລກແຕ້ມ ສະມາຊິກເອົາແຕ້ມແລກເຄຣດິດຕິດເທີນໄດ້ທັນທີ",
@@ -479,6 +480,9 @@ export const ops: typeof th = {
     name: "ຊື່ເຕັມ",
     shortName: "ຊື່ສັ້ນ",
     delay: "ອອກຜົນຫຼັງປິດຮັບ (ນາທີ)",
+    drawAt: "ອອກຜົນເວລາ {time}",
+    drawFirstAt: "ຮອບທຳອິດອອກຜົນເວລາ {time}",
+    drawNextDay: "{time} ຂອງມື້ຖັດໄປ",
     enabled: "ເປີດໃຫ້ແທງ",
     schedule: "ຕາຕະລາງງວດ",
     firstClose: "ປິດຮັບຮອບທຳອິດ",
