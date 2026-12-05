@@ -51,19 +51,19 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   test("asks nothing while no lottery is linked", async () => {
-    expect(await sync(now)).toEqual({ calls: 0, stored: 0 });
+    expect(await sync(now)).toEqual({ waiting: 0, calls: 0, stored: 0 });
     expect(calls).toEqual([]);
   });
 
   test("keeps the fetched numbers apart from the round", async () => {
     expect(await link()).toEqual({ ok: true });
-    expect(await sync(now)).toEqual({ calls: 1, stored: 1 });
+    expect(await sync(now)).toEqual({ waiting: 1, calls: 1, stored: 1 });
     expect(calls).toEqual(["2026-12-04"]);
     expect(await fetchedFor([round])).toMatchObject([{ round_id: round, number: "89025", under_digits: "58", canceled: 0, changed_at: null }]);
     expect(await q1("SELECT status, result FROM rounds WHERE id = ?", round)).toEqual({ status: "scheduled", result: null });
     expect(await q("SELECT id FROM round_results")).toEqual([]);
     expect(await getSyncStatus()).toEqual({ last_try_at: now, last_ok_at: now, last_error: null });
-    expect(await sync(now + 120_000)).toEqual({ calls: 0, stored: 0 });
+    expect(await sync(now + 120_000)).toEqual({ waiting: 0, calls: 0, stored: 0 });
   });
 
   test("waits a minute between calls", async () => {
@@ -110,7 +110,7 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
   test("ignores an entry of another date", async () => {
     await link();
     answer = { number: "89025", under: "58", date: "2026-12-01" };
-    expect(await sync(now)).toEqual({ calls: 1, stored: 0 });
+    expect(await sync(now)).toEqual({ waiting: 1, calls: 1, stored: 0 });
   });
 
   test("records why a call failed, keeping the last success", async () => {

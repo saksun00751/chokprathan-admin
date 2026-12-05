@@ -91,3 +91,11 @@ export function latestOf(raw: string | null): { number: string | null; under: st
   const { isCanceled, number, under } = r.data.result;
   return { number: isCanceled ? null : number, under: isCanceled ? null : under, canceled: isCanceled };
 }
+
+/** Why "fetch again" did or did not bring anything, so a bare 0 never has to be guessed at. */
+export function refetchOutcome(r: { linked: number; waiting: number; calls: number; stored: number }) {
+  if (r.stored > 0) return "refetched" as const;
+  if (r.linked === 0) return "noLinks" as const;
+  if (r.calls === 0) return "noRounds" as const;
+  return r.waiting > 0 ? ("notOut" as const) : ("noNew" as const);
+}

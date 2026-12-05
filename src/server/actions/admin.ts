@@ -63,9 +63,9 @@ import { updateBranding } from "@/server/services/branding";
 import { invalidate } from "@/server/cache";
 import { employeeFor, getEmployee, needsTotpSetup } from "@/server/session";
 import { addDays, dayKey } from "@/core/rules/time";
-import type { ApiEntry } from "@/domain/lotto-api";
+import { refetchOutcome, type ApiEntry } from "@/domain/lotto-api";
 import { fetchApiDay, lottoApiConfigured } from "@/server/lotto-api";
-import { getSyncStatus, saveLink, syncResultsLocked } from "@/server/services/lotto-sync";
+import { apiReady, getSyncStatus, listLinks, saveLink, syncResultsLocked } from "@/server/services/lotto-sync";
 
 const done = (message: string): ActionResult => {
   refresh();
@@ -1405,7 +1405,10 @@ export async function saveLottoLinkAction(lottoId: number, input: unknown): Prom
   const r = await saveLink(lottoId, parsed.data, g.viewer.id);
   const { t } = await serverI18n();
   const api = t.admin.ops.lottos.api;
-  if (!r.ok) return { ok: false, error: r.reason === "notFound" ? g.e.admin.lottoNotFound : r.reason === "notEligible" ? api.notEligible : api.badSlug };
+  if (!r.ok) {
+    const why = { notReady: t.admin.ops.results.api.notReady, notFound: g.e.admin.lottoNotFound, notEligible: api.notEligible, badSlug: api.badSlug };
+    return { ok: false, error: why[r.reason] };
+  }
   return done(api.saved);
 }
 
@@ -1418,6 +1421,7 @@ export async function refetchResultsAction(): Promise<ActionResult> {
   const { t } = await serverI18n();
   const api = t.admin.ops.results.api;
   if (!lottoApiConfigured()) return { ok: false, error: g.e.generic.invalid };
+  if (!(await apiReady())) return { ok: false, error: api.notReady };
   const now = Date.now();
   if (now - ((await getSyncStatus())?.last_try_at ?? 0) < REFETCH_GAP_MS) return { ok: false, error: api.tooSoon };
   const r = await syncResultsLocked(now, { force: true });
@@ -1425,5 +1429,6 @@ export async function refetchResultsAction(): Promise<ActionResult> {
   const status = await getSyncStatus();
   refresh();
   if (r.value.calls > 0 && status?.last_error) return { ok: false, error: fmt(api.lastError, { error: status.last_error }) };
-  return { ok: true, message: fmt(api.refetched, { n: r.value.stored }) };
+  const linked = (await listLinks()).filter((k) => k.enabled === 1).length;
+  return { ok: true, message: fmt(api[refetchOutcome({ linked, ...r.value })], { n: r.value.stored }) };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { bkkMs } from "@/core/rules/time";
-import { changedRows, clockGap, latestOf, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
+import { changedRows, clockGap, latestOf, refetchOutcome, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
 
 const entry = (en: string, result: unknown) => ({ en, th: "ก", time: "17:30", result });
 
@@ -90,5 +90,20 @@ describe("the answer kept after a change", () => {
 
   test("is unknown when nothing readable was kept", () => {
     for (const bad of [null, "{}", "not json", "null", raw({ number: "x" })]) expect(latestOf(bad)).toBeNull();
+  });
+});
+
+describe("what \"fetch again\" tells staff", () => {
+  const base = { linked: 1, waiting: 0, calls: 0, stored: 0 };
+
+  test("says why nothing new came", () => {
+    expect(refetchOutcome({ ...base, linked: 0 })).toBe("noLinks");
+    expect(refetchOutcome(base)).toBe("noRounds");
+    expect(refetchOutcome({ ...base, waiting: 2, calls: 1 })).toBe("notOut");
+    expect(refetchOutcome({ ...base, calls: 1 })).toBe("noNew");
+  });
+
+  test("counts what came", () => {
+    expect(refetchOutcome({ ...base, waiting: 2, calls: 1, stored: 1 })).toBe("refetched");
   });
 });

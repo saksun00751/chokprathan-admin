@@ -9,7 +9,7 @@ vi.mock("@/server/db", () => {
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 vi.mock("./lottos", () => ({ getLotto: vi.fn() }));
 
-import { changedResulted, fetchedFor, getSyncStatus, listLinks } from "./lotto-sync";
+import { apiReady, changedResulted, fetchedFor, getSyncStatus, listLinks, saveLink } from "./lotto-sync";
 
 describe("reading the result API tables", () => {
   test.each([
@@ -22,6 +22,16 @@ describe("reading the result API tables", () => {
     expect(await getSyncStatus()).toBeNull();
     expect(await changedResulted(0)).toEqual([]);
     expect(await listLinks()).toEqual([]);
+  });
+
+  test.each([
+    ["the tables are not migrated yet", 1146],
+    ["the grants are not run yet", 1142],
+  ])("says it is not ready, for the buttons that need the tables, when %s", async (_, errno) => {
+    db.errno = errno;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await apiReady()).toBe(false);
+    expect(await saveLink(1, { slug: "a", dayOffset: 0, enabled: true }, 1)).toEqual({ ok: false, reason: "notReady" });
   });
 
   test("passes any other failure on", async () => {

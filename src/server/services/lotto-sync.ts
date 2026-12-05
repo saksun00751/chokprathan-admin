@@ -24,6 +24,13 @@ async function optional<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 const GAP_MS = 60_000;
 const GIVE_UP_MS = 3 * 24 * 60 * 60_000;
 
+/** False until the migration and grants of the result API are in place. */
+export const apiReady = () =>
+  optional(async () => {
+    for (const table of ["lotto_api_links", "lotto_api_results", "lotto_api_sync"]) await q(`SELECT 1 FROM ${table} LIMIT 1`);
+    return true;
+  }, false);
+
 /** Linked rounds past their draw time that have nothing fetched yet. */
 const waiting = (now: number) =>
   optional(() => q<Waiting>(
@@ -45,7 +52,7 @@ export const getSyncStatus = () =>
 export const syncResultsLocked = (now: number, opts: { force?: boolean } = {}) => withLock("chokprathan-admin:lotto-sync", () => syncResults(now, opts));
 
 export async function syncResults(now: number, opts: { force?: boolean; fetcher?: typeof fetch } = {}) {
-  const none = { calls: 0, stored: 0 };
+  const none = { waiting: 0, calls: 0, stored: 0 };
   if (!lottoApiConfigured()) return none;
   const rows = await waiting(now);
   const dates = new Set(rows.map((r) => wantedDate(r.draw_at, r.day_offset)));
@@ -54,7 +61,7 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
     for (const s of await q<{ api_date: string }>("SELECT DISTINCT api_date FROM lotto_api_results WHERE fetched_at > ?", now - GIVE_UP_MS)) dates.add(s.api_date);
   if (dates.size === 0) return none;
   const last = (await getSyncStatus())?.last_try_at ?? 0;
-  if (!opts.force && now - last < GAP_MS) return none;
+  if (!opts.force && now - last < GAP_MS) return { ...none, waiting: rows.length };
 
   let calls = 0;
   let stored = 0;
@@ -96,7 +103,7 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
     error ? null : now,
     error,
   );
-  return { calls, stored };
+  return { waiting: rows.length, calls, stored };
 }
 
 export interface LinkRow { lotto_id: number; slug: string; day_offset: number; enabled: number }
@@ -104,6 +111,7 @@ export interface LinkRow { lotto_id: number; slug: string; day_offset: number; e
 export const listLinks = () => optional(() => q<LinkRow>("SELECT lotto_id, slug, day_offset, enabled FROM lotto_api_links"), []);
 
 export async function saveLink(lottoId: number, v: { slug: string; dayOffset: 0 | -1; enabled: boolean }, actorId: number, now = Date.now()) {
+  if (!(await apiReady())) return { ok: false as const, reason: "notReady" as const };
   const lotto = await getLotto(lottoId);
   if (!lotto) return { ok: false as const, reason: "notFound" as const };
   if (v.enabled && !mayLink(lotto.format, lotto.schedule.kind)) return { ok: false as const, reason: "notEligible" as const };
