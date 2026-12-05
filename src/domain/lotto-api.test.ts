@@ -1,0 +1,81 @@
+import { describe, expect, test } from "vitest";
+import { bkkMs } from "@/core/rules/time";
+import { changedRows, clockGap, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
+
+const entry = (en: string, result: unknown) => ({ en, th: "ก", time: "17:30", result });
+
+describe("the result API", () => {
+  test("reads entries, and skips only the broken ones", () => {
+    const day = parseApiDay({
+      status: true,
+      data: [
+        entry("xsthm", { number: "89025", under: "58", date: "2026-12-04", isCanceled: false }),
+        entry("waiting", null),
+        entry("off", { number: "N/A", under: "N/A", date: "2026-12-02", isCanceled: true }),
+        entry("bad", { number: "12x", under: "5", date: "2026-12-04", isCanceled: false }),
+        { th: "no slug" },
+      ],
+    })!;
+    expect(day.map((e) => [e.slug, e.result?.number ?? null])).toEqual([["xsthm", "89025"], ["waiting", null], ["off", "N/A"], ["bad", null]]);
+    expect(day[2].result?.canceled).toBe(true);
+  });
+
+  test("refuses an answer that is not a list", () => {
+    expect(parseApiDay({ status: false })).toBeNull();
+    expect(parseApiDay("down")).toBeNull();
+  });
+
+  test("fills the standard boxes from the last three digits and the bottom pair", () => {
+    expect(standardBoxes("346", "63")).toEqual({ top3: "346", bottom2: "63" });
+    expect(standardBoxes("2246", "73")).toEqual({ top3: "246", bottom2: "73" });
+    expect(standardBoxes("89025", "58")).toEqual({ top3: "025", bottom2: "58" });
+    expect(standardBoxes("8980716", "07")).toEqual({ top3: "716", bottom2: "07" });
+    expect(standardBoxes("N/A", "N/A")).toBeNull();
+    expect(standardBoxes("12", "34")).toBeNull();
+  });
+
+  test("asks for the Bangkok day of the draw, moved by the link's offset", () => {
+    expect(wantedDate(bkkMs(2026, 12, 4, 17, 35), 0)).toBe("2026-12-04");
+    expect(wantedDate(bkkMs(2026, 12, 5, 0, 35), -1)).toBe("2026-12-04");
+  });
+
+  test("measures the gap between two clock times around midnight", () => {
+    expect(clockGap("17:30", "17:35")).toBe(5);
+    expect(clockGap("23:50", "00:10")).toBe(20);
+    expect(clockGap("x", "00:10")).toBeNull();
+  });
+
+  test("links only standard lotteries that draw once a day", () => {
+    expect(mayLink("standard", "weekly")).toBe(true);
+    expect(mayLink("standard", "interval")).toBe(false);
+    expect(mayLink("laos4", "weekly")).toBe(false);
+    expect(mayLink("thai_gov", "monthly")).toBe(false);
+  });
+});
+
+const drawn = (number: string, under: string, date = "2026-12-04", canceled = false) => [{ slug: "a", th: "ก", time: "17:30", result: { number, under, date, canceled } }];
+const wait = [{ round_id: 7, draw_at: bkkMs(2026, 12, 4, 17, 35), slug: "a", day_offset: 0 }];
+
+describe("what a fetched day changes", () => {
+  test("stores only the entry of the wanted date", () => {
+    expect(pickStores(wait, "2026-12-04", drawn("89025", "58"))).toEqual([{ roundId: 7, slug: "a", number: "89025", under: "58", canceled: false }]);
+    expect(pickStores(wait, "2026-12-04", drawn("89025", "58", "2026-12-03"))).toEqual([]);
+    expect(pickStores(wait, "2026-12-03", drawn("89025", "58", "2026-12-03"))).toEqual([]);
+    expect(pickStores(wait, "2026-12-04", [])).toEqual([]);
+  });
+
+  test("stores a cancelled draw without digits", () => {
+    expect(pickStores(wait, "2026-12-04", drawn("N/A", "N/A", "2026-12-04", true))).toEqual([{ roundId: 7, slug: "a", number: null, under: null, canceled: true }]);
+  });
+
+  test("notices a different number, and a cancellation that turned into a number", () => {
+    const kept = [{ round_id: 7, slug: "a", number: "89025", under_digits: "58", canceled: 0 }];
+    expect(changedRows(kept, "2026-12-04", drawn("89025", "58"))).toEqual([]);
+    expect(changedRows(kept, "2026-12-04", drawn("89026", "58"))).toEqual([{ roundId: 7, slug: "a" }]);
+    expect(changedRows(kept, "2026-12-04", drawn("N/A", "N/A", "2026-12-04", true))).toEqual([{ roundId: 7, slug: "a" }]);
+    const off = [{ round_id: 7, slug: "a", number: null, under_digits: null, canceled: 1 }];
+    expect(changedRows(off, "2026-12-04", drawn("89025", "58"))).toEqual([{ roundId: 7, slug: "a" }]);
+    expect(changedRows(off, "2026-12-04", drawn("N/A", "N/A", "2026-12-04", true))).toEqual([]);
+    expect(changedRows(kept, "2026-12-04", drawn("11111", "11", "2026-12-03"))).toEqual([]);
+  });
+});

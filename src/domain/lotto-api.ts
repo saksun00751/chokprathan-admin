@@ -1,0 +1,75 @@
+import { z } from "zod";
+import { addDays, dayKey } from "@/core/rules/time";
+import type { ResultFormat, Schedule } from "@/core/rules/types";
+
+const resultSchema = z.union([
+  z.object({ isCanceled: z.literal(false), number: z.string().regex(/^\d{3,7}$/), under: z.string().regex(/^\d{2}$/), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+  z.object({ isCanceled: z.literal(true), number: z.string().max(16), under: z.string().max(8), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+]);
+const entrySchema = z.object({ en: z.string().min(1).max(64), th: z.string().default(""), time: z.string().default(""), result: z.unknown() });
+
+export interface ApiEntry {
+  slug: string;
+  th: string;
+  time: string;
+  /** null: not drawn yet, or not readable. */
+  result: { number: string; under: string; date: string; canceled: boolean } | null;
+}
+
+/** The answer of `/data/result?date=`. One broken entry never costs the others. */
+export function parseApiDay(body: unknown): ApiEntry[] | null {
+  const list = z.object({ status: z.literal(true), data: z.array(z.unknown()) }).safeParse(body);
+  if (!list.success) return null;
+  return list.data.data.flatMap((raw) => {
+    const e = entrySchema.safeParse(raw);
+    if (!e.success) return [];
+    const r = resultSchema.safeParse(e.data.result);
+    const result = r.success ? { number: r.data.number, under: r.data.under, date: r.data.date, canceled: r.data.isCanceled } : null;
+    return [{ slug: e.data.en, th: e.data.th, time: e.data.time, result }];
+  });
+}
+
+export function standardBoxes(number: string, under: string) {
+  return /^\d{3,7}$/.test(number) && /^\d{2}$/.test(under) ? { top3: number.slice(-3), bottom2: under } : null;
+}
+
+export const wantedDate = (drawAt: number, dayOffset: number) => addDays(dayKey(drawAt), dayOffset);
+
+/** Minutes between two "HH:MM" times, the short way round the clock. */
+export function clockGap(a: string, b: string): number | null {
+  const min = (v: string) => {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const [x, y] = [min(a), min(b)];
+  if (x === null || y === null) return null;
+  const d = Math.abs(x - y);
+  return Math.min(d, 1440 - d);
+}
+
+export const mayLink = (format: ResultFormat, kind: Schedule["kind"]) => format === "standard" && kind !== "interval";
+
+export interface Waiting { round_id: number; draw_at: number; slug: string; day_offset: number }
+export interface Kept { round_id: number; slug: string; number: string | null; under_digits: string | null; canceled: number }
+
+/** The entry of one slug, only when it is drawn and really is of that date. */
+const drawnOn = (entries: ApiEntry[], slug: string, date: string) => {
+  const r = entries.find((e) => e.slug === slug)?.result;
+  return r && r.date === date ? r : null;
+};
+
+export function pickStores(waiting: Waiting[], date: string, entries: ApiEntry[]) {
+  return waiting.flatMap((w) => {
+    const r = wantedDate(w.draw_at, w.day_offset) === date ? drawnOn(entries, w.slug, date) : null;
+    return r ? [{ roundId: w.round_id, slug: w.slug, number: r.canceled ? null : r.number, under: r.canceled ? null : r.under, canceled: r.canceled }] : [];
+  });
+}
+
+export function changedRows(kept: Kept[], date: string, entries: ApiEntry[]) {
+  return kept.flatMap((k) => {
+    const r = drawnOn(entries, k.slug, date);
+    if (!r) return [];
+    const same = r.canceled ? k.canceled === 1 : k.canceled === 0 && k.number === r.number && k.under_digits === r.under;
+    return same ? [] : [{ roundId: k.round_id, slug: k.slug }];
+  });
+}
