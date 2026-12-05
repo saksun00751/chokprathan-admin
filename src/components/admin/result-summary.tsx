@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 import type { ResultInput } from "@/core/rules/match";
 import type { ResultFormat } from "@/core/rules/types";
+import { EMPTY_RESULT, type ResultValues } from "@/domain/result-values";
 
-/** What a result form holds while staff type: one string per box. */
-export type ResultValues = { top3: string; bottom2: string; top4: string; first6: string; f1: string; f2: string; b1: string; b2: string };
-export const EMPTY_RESULT: ResultValues = { top3: "", bottom2: "", top4: "", first6: "", f1: "", f2: "", b1: "", b2: "" };
+export { EMPTY_RESULT, type ResultValues };
 
 type Labels = { first6: string; front1: string; front2: string; back1: string; back2: string; bottom2: string; top3: string; top4: string };
 

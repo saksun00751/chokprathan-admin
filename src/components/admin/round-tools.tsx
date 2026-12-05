@@ -6,7 +6,9 @@ import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { formatBaht, formatRate } from "@/core/rules/money";
 import type { BetTypeCode, ManualLimit, ResultFormat } from "@/core/rules/types";
 import { useConfirm } from "@/components/admin/confirm";
-import { Digits, EMPTY_RESULT, resultComplete, resultInput, resultPairs, type ResultValues } from "@/components/admin/result-summary";
+import { Digits, resultComplete, resultInput, resultPairs, type ResultValues } from "@/components/admin/result-summary";
+import { ApiResultNote } from "@/components/admin/api-result-note";
+import { boxesOf, fetchedKey, shownValues, type Fetched } from "@/domain/result-values";
 import { Button } from "@/components/ui/button";
 import { RateChip } from "@/components/ui/rate-chip";
 import { useToast } from "@/components/ui/toast";
@@ -17,7 +19,7 @@ import type { ExposureRow } from "@/server/services/risk";
 const digitInput =
   "tnum h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-center text-lg font-semibold tracking-[0.2em] focus-visible:border-brand";
 
-export function ResultForm({ roundId, format, round }: { roundId: number; format: ResultFormat; /** lotto and round, e.g. "Lao 16 Nov" */ round: string }) {
+export function ResultForm({ roundId, format, round, api }: { roundId: number; format: ResultFormat; /** lotto and round, e.g. "Lao 16 Nov" */ round: string; api: Fetched | null }) {
   const { t } = useI18n();
   const rf = t.admin.ops.resultForm;
   const c = t.admin.ops.confirmResult;
@@ -25,11 +27,15 @@ export function ResultForm({ roundId, format, round }: { roundId: number; format
   const ask = useConfirm();
   const toast = useToast();
   const [pending, start] = useTransition();
-  const [v, setV] = useState<ResultValues>(EMPTY_RESULT);
-  const set = (k: keyof typeof v, max: number) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setV({ ...v, [k]: e.target.value.replace(/\D/g, "").slice(0, max) });
+  const [typed, setTyped] = useState<ResultValues>();
+  /** the API answer staff ticked as checked */
+  const [tick, setTick] = useState<string>();
+  const { values: v, source, send } = shownValues(typed, boxesOf(format, api), api !== null && tick === fetchedKey(api));
+  const ready = send && resultComplete(format, v);
+  const set = (k: keyof ResultValues, max: number) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setTyped({ ...v, [k]: e.target.value.replace(/\D/g, "").slice(0, max) });
 
-  const field = (k: keyof typeof v, label: string, max: number) => (
+  const field = (k: keyof ResultValues, label: string, max: number) => (
     <label className="flex flex-col gap-1 text-sm">
       <span className="text-xs text-ink-3">{label}</span>
       <input inputMode="numeric" value={v[k]} onChange={set(k, max)} maxLength={max} className={digitInput} />
@@ -41,6 +47,7 @@ export function ResultForm({ roundId, format, round }: { roundId: number; format
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!ready) return;
         const input = resultInput(format, v);
         start(async () => {
           const checked = await previewResultAction(roundId, input);
@@ -86,7 +93,8 @@ export function ResultForm({ roundId, format, round }: { roundId: number; format
           {field("bottom2", rf.bottom2, 2)}
         </div>
       )}
-      <Button type="submit" loading={pending} disabled={!resultComplete(format, v)}>
+      {api && <ApiResultNote api={api} source={source} tick={tick} onTick={setTick} label={round} />}
+      <Button type="submit" loading={pending} disabled={!ready}>
         {c.submit}
       </Button>
     </form>

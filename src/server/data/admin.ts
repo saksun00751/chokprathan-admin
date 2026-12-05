@@ -37,7 +37,7 @@ import { bankMoves, listBankAccounts, payoutAccounts } from "@/server/services/b
 import { getEmployee, loginUrl, needsTotpSetup, requireEmployee } from "@/server/session";
 import { redirect } from "next/navigation";
 import { lottoApiConfigured } from "@/server/lotto-api";
-import { listLinks } from "@/server/services/lotto-sync";
+import { changedResulted, fetchedFor, getSyncStatus, listLinks, toFetched } from "@/server/services/lotto-sync";
 
 /** Whether the SMS provider the member app sends one-time codes with is configured in this environment. */
 const smsConfigured = () => {
@@ -141,6 +141,18 @@ export async function getAwaitingResults() {
     listGroups(),
   ]);
   const byId = new Map(lottos.map((l) => [l.id, l]));
+  const configured = lottoApiConfigured();
+  const [fetched, status, changed] = configured
+    ? await Promise.all([fetchedFor(rows.map((r) => r.id)), getSyncStatus(), changedResulted(now)])
+    : [[], null, []];
+  const byRound = new Map(fetched.map((f) => [f.round_id, toFetched(f)]));
+  const changedRounds = await Promise.all(
+    changed.map(async (c) => {
+      const round = await getRound(c.round_id);
+      const lotto = round && byId.get(round.lottoId);
+      return round && lotto ? { roundId: round.id, name: `${lottoShort(lotto, lang, t)} ${roundName(round, lang, t)}` } : null;
+    }),
+  );
   const view = (row: RoundRow & { bills: number }) => {
     const r = toRound(row);
     const lotto = byId.get(r.lottoId);
@@ -160,9 +172,16 @@ export async function getAwaitingResults() {
       drawAt: r.drawAt,
       late: now > r.drawAt + LATE_AFTER_MS,
       bills: row.bills,
+      api: byRound.get(r.id) ?? null,
     };
   };
-  return { serverNow: now, groups, rounds: rows.flatMap((row) => view(row) ?? []) };
+  return {
+    serverNow: now,
+    groups,
+    rounds: rows.flatMap((row) => view(row) ?? []),
+    /** null while the result API is not configured */
+    sync: configured ? { lastOk: status?.last_ok_at ?? null, lastError: status?.last_error ?? null, changed: changedRounds.flatMap((c) => c ?? []) } : null,
+  };
 }
 
 export async function getAdminRound(roundId: number) {
@@ -174,6 +193,7 @@ export async function getAdminRound(roundId: number) {
   const round = await getRound(roundId);
   if (!round) return null;
   const lotto = (await getLotto(round.lottoId))!;
+  const fetchedRow = lottoApiConfigured() ? (await fetchedFor([roundId]))[0] : undefined;
   const canCorrect = can(viewer, "rounds.correct");
   const [lastRun, totals, liability, exposure, manual] = await Promise.all([
     q1<{ status: string }>("SELECT status FROM settlement_runs WHERE round_id = ? ORDER BY id DESC LIMIT 1", roundId),
@@ -187,6 +207,7 @@ export async function getAdminRound(roundId: number) {
   ]);
   return {
     serverNow: now,
+    api: fetchedRow ? toFetched(fetchedRow) : null,
     canResult: can(viewer, "rounds.result"),
     // Only a draw that already has bills keeps old prices; the others follow the settings by themselves.
     canApplyConfig: can(viewer, "lottos.manage") && round.status === "scheduled" && now < round.closesAt && (await roundHasBills(round.id)),

@@ -1,0 +1,59 @@
+"use client";
+
+import Link from "next/link";
+import { fetchedKey, type Fetched } from "@/domain/result-values";
+import { useI18n } from "@/i18n/client";
+import { fmt, formatDateTime } from "@/i18n/format";
+
+/** Under a result form: what the API said, and the tick without which its numbers are not sent. */
+export function ApiResultNote({
+  api,
+  source,
+  tick,
+  onTick,
+  roundHref,
+  label,
+}: {
+  api: Fetched;
+  source: "api" | "edited" | "typed";
+  /** the key of the answer staff ticked */
+  tick: string | undefined;
+  onTick: (key: string | undefined) => void;
+  /** where a cancelled draw is dealt with; left out on that page itself */
+  roundHref?: string;
+  /** lottery and round, read out with the tick */
+  label: string;
+}) {
+  const { lang, t } = useI18n();
+  const a = t.admin.ops.results.api;
+  const values = { number: api.number ?? "-", under: api.under ?? "-", time: formatDateTime(api.fetchedAt, lang) };
+  return (
+    <div className="flex flex-col gap-1.5 text-sm">
+      {api.canceled ? (
+        <p className="text-danger">
+          {a.canceled}{" "}
+          {roundHref && (
+            <Link href={roundHref} className="font-semibold underline">
+              {a.openRound}
+            </Link>
+          )}
+        </p>
+      ) : (
+        <p className="tnum text-xs text-ink-2">{fmt(source === "edited" ? a.edited : a.fromApi, values)}</p>
+      )}
+      {api.changed && <p className="font-medium text-danger">{a.changed}</p>}
+      {source === "api" && (
+        <label className="inline-flex items-center gap-2 font-medium">
+          <input
+            type="checkbox"
+            checked={tick === fetchedKey(api)}
+            onChange={(e) => onTick(e.target.checked ? fetchedKey(api) : undefined)}
+            aria-label={`${label} ${a.checked}`}
+            className="size-4 accent-[var(--color-brand)]"
+          />
+          {a.checked}
+        </label>
+      )}
+    </div>
+  );
+}

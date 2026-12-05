@@ -1,6 +1,7 @@
 import "server-only";
 import { changedRows, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
 import { q, q1, run, tolerateMissingTable, withLock } from "@/server/db";
+import type { Fetched } from "@/domain/result-values";
 import { fetchApiDay, lottoApiConfigured } from "@/server/lotto-api";
 import { audit } from "./audit";
 import { getLotto } from "./lottos";
@@ -119,3 +120,17 @@ export async function fetchedFor(roundIds: number[]): Promise<FetchedRow[]> {
     [],
   );
 }
+
+/** Paid rounds whose result the API has changed in the last few days. */
+export const changedResulted = (now: number) =>
+  tolerateMissingTable(
+    () =>
+      q<{ round_id: number }>(
+        `SELECT f.round_id FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
+         WHERE r.status = 'resulted' AND f.changed_at > ? ORDER BY f.changed_at DESC LIMIT 20`,
+        now - GIVE_UP_MS,
+      ),
+    [],
+  );
+
+export const toFetched = (f: FetchedRow): Fetched => ({ number: f.number, under: f.under_digits, canceled: f.canceled === 1, fetchedAt: f.fetched_at, changed: f.changed_at !== null });

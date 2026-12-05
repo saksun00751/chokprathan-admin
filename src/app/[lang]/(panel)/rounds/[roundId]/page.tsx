@@ -101,11 +101,16 @@ async function RoundBody({ params }: Pick<PageProps<"/[lang]/rounds/[roundId]">,
             {round.result ? (
               <>
                 <ResultDigits format={lotto.format} result={round.result} />
+                {data.api?.changed && (
+                  <p role="alert" className="mt-3 text-sm font-medium text-danger">
+                    {t.admin.ops.results.api.changed} (API: {data.api.number ?? "-"} · {data.api.under ?? "-"})
+                  </p>
+                )}
                 {round.resultedAt && <p className="mt-3 text-xs text-ink-3">{fmt(rd.resultedAt, { time: formatDateTime(round.resultedAt, lang) })}</p>}
               </>
             ) : round.phase === "closed" ? (
               data.canResult ? (
-                <ResultForm roundId={round.id} format={lotto.format} round={`${lotto.name} ${round.label}`} />
+                <ResultForm roundId={round.id} format={lotto.format} round={`${lotto.name} ${round.label}`} api={data.api} />
               ) : (
                 <p className="text-sm text-ink-3">{rd.noPermission}</p>
               )
