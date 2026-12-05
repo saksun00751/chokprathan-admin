@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { bkkMs } from "@/core/rules/time";
+import { invalidate } from "@/server/cache";
+import { q, q1, run } from "@/server/db";
+import { hasTestDb, resetDb } from "@/test/db";
+import { fetchedFor, getSyncStatus, saveLink, syncResults } from "./lotto-sync";
+
+const STAFF = 1;
+const now = bkkMs(2026, 12, 4, 18, 0);
+
+describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
+  let lotto: number;
+  let round: number;
+  let calls: string[];
+  let answer: { number: string; under: string; date?: string };
+
+  const fetcher = (async (url: string) => {
+    const date = new URL(url).searchParams.get("date")!;
+    calls.push(date);
+    return new Response(JSON.stringify({ status: true, data: [{ en: "a", th: "ก", time: "17:30", result: { date, isCanceled: false, ...answer } }] }));
+  }) as unknown as typeof fetch;
+
+  const addLotto = async (slug: string, format: string) => {
+    const id = (
+      await run(
+        `INSERT INTO lottos (slug, name, short_name, grp, format, schedule, rates, limits, risk)
+         VALUES (?, ?, ?, 'foreign', ?, '{"kind":"weekly","days":[1],"close":"17:00"}', '{}', '{}', '{}')`,
+        slug,
+        slug,
+        slug,
+        format,
+      )
+    ).lastId;
+    invalidate("lottos");
+    return id;
+  };
+  const addRound = async (day: string, drawAt: number) =>
+    (await run("INSERT INTO rounds (lotto_id, day_key, opens_at, closes_at, draw_at) VALUES (?, ?, 1, ?, ?)", lotto, day, drawAt - 60_000, drawAt)).lastId;
+  const sync = (at: number, force = false) => syncResults(at, { force, fetcher });
+  const link = (id = lotto) => saveLink(id, { slug: "a", dayOffset: 0, enabled: true }, STAFF, now);
+
+  beforeEach(async () => {
+    vi.stubEnv("EXPALERT_API_KEY", "k");
+    await resetDb();
+    for (const t of ["lotto_api_results", "lotto_api_links", "lotto_api_sync", "rounds", "lottos"]) await run(`DELETE FROM ${t}`);
+    calls = [];
+    answer = { number: "89025", under: "58" };
+    lotto = await addLotto("t", "standard");
+    round = await addRound("2026-12-04", now - 60_000);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  test("asks nothing while no lottery is linked", async () => {
+    expect(await sync(now)).toEqual({ calls: 0, stored: 0 });
+    expect(calls).toEqual([]);
+  });
+
+  test("keeps the fetched numbers apart from the round", async () => {
+    expect(await link()).toEqual({ ok: true });
+    expect(await sync(now)).toEqual({ calls: 1, stored: 1 });
+    expect(calls).toEqual(["2026-12-04"]);
+    expect(await fetchedFor([round])).toMatchObject([{ round_id: round, number: "89025", under_digits: "58", canceled: 0, changed_at: null }]);
+    expect(await q1("SELECT status, result FROM rounds WHERE id = ?", round)).toEqual({ status: "scheduled", result: null });
+    expect(await q("SELECT id FROM round_results")).toEqual([]);
+    expect(await getSyncStatus()).toEqual({ last_try_at: now, last_ok_at: now, last_error: null });
+    expect(await sync(now + 120_000)).toEqual({ calls: 0, stored: 0 });
+  });
+
+  test("waits a minute between calls", async () => {
+    await link();
+    await sync(now);
+    await addRound("2026-12-03", now - 24 * 60 * 60_000);
+    expect((await sync(now + 30_000)).calls).toBe(0);
+    expect((await sync(now + 60_000)).calls).toBe(1);
+  });
+
+  test("marks a changed result without replacing what was fetched", async () => {
+    await link();
+    await sync(now);
+    answer = { number: "11111", under: "11" };
+    expect((await sync(now + 1000, true)).calls).toBe(1);
+    expect(await fetchedFor([round])).toMatchObject([{ number: "89025", under_digits: "58", changed_at: now + 1000 }]);
+    expect(await q1("SELECT status FROM rounds WHERE id = ?", round)).toEqual({ status: "scheduled" });
+  });
+
+  test("ignores an entry of another date", async () => {
+    await link();
+    answer = { number: "89025", under: "58", date: "2026-12-01" };
+    expect(await sync(now)).toEqual({ calls: 1, stored: 0 });
+  });
+
+  test("records why a call failed, keeping the last success", async () => {
+    await link();
+    const down = (async () => new Response("", { status: 500 })) as typeof fetch;
+    await syncResults(now, { fetcher: down });
+    expect(await getSyncStatus()).toEqual({ last_try_at: now, last_ok_at: null, last_error: "HTTP 500" });
+  });
+
+  test("links only lotteries it can fill, with a usable code", async () => {
+    expect(await link(await addLotto("lao", "laos4"))).toEqual({ ok: false, reason: "notEligible" });
+    expect(await saveLink(lotto, { slug: "a b", dayOffset: 0, enabled: true }, STAFF, now)).toEqual({ ok: false, reason: "badSlug" });
+    expect(await saveLink(999_999, { slug: "a", dayOffset: 0, enabled: true }, STAFF, now)).toEqual({ ok: false, reason: "notFound" });
+  });
+});

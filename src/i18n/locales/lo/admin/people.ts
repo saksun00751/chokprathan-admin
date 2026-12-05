@@ -303,6 +303,7 @@ export const people: typeof th = {
     },
     actions: {
       "round.result": "ປ້ອນຜົນລາງວັນ",
+      "lotto.api_link": "ຈັບຄູ່ຫວຍກັບ API ຜົນ",
       "round.result.enter": "ປ້ອນຜົນລໍຢືນຢັນ",
       "round.result.mismatch": "ຢືນຢັນຜົນບໍ່ຕົງ",
       "round.result.reject": "ຕີກັບຜົນລາງວັນ",

@@ -304,6 +304,7 @@ export const people: typeof th = {
     },
     actions: {
       "round.result": "បានបញ្ចូលលទ្ធផល",
+      "lotto.api_link": "ភ្ជាប់ឆ្នោតទៅ API លទ្ធផល",
       "round.result.enter": "បញ្ចូលលទ្ធផលរង់ចាំបញ្ជាក់",
       "round.result.mismatch": "ការបញ្ជាក់មិនត្រូវគ្នា",
       "round.result.reject": "បញ្ជូនលទ្ធផលត្រឡប់",

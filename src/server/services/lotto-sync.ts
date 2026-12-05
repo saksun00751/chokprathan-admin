@@ -1,0 +1,121 @@
+import "server-only";
+import { changedRows, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
+import { q, q1, run, tolerateMissingTable, withLock } from "@/server/db";
+import { fetchApiDay, lottoApiConfigured } from "@/server/lotto-api";
+import { audit } from "./audit";
+import { getLotto } from "./lottos";
+
+const GAP_MS = 60_000;
+const GIVE_UP_MS = 3 * 24 * 60 * 60_000;
+
+/** Linked rounds past their draw time that have nothing fetched yet. */
+const waiting = (now: number) =>
+  tolerateMissingTable(() => q<Waiting>(
+    `SELECT r.id AS round_id, r.draw_at, k.slug, k.day_offset
+     FROM rounds r JOIN lotto_api_links k ON k.lotto_id = r.lotto_id AND k.enabled = 1
+     LEFT JOIN lotto_api_results f ON f.round_id = r.id AND f.slug = k.slug
+     WHERE r.status IN ('scheduled','pending_confirm') AND r.draw_at <= ? AND r.draw_at > ? AND f.round_id IS NULL
+     ORDER BY r.draw_at LIMIT 500`,
+    now,
+    now - GIVE_UP_MS,
+  ), []);
+
+type SyncStatus = { last_try_at: number | null; last_ok_at: number | null; last_error: string | null };
+
+export const getSyncStatus = () =>
+  tolerateMissingTable(async () => (await q1<SyncStatus>("SELECT last_try_at, last_ok_at, last_error FROM lotto_api_sync WHERE id = 1")) ?? null, null);
+
+/** One fetch at a time across every instance: the timer and the "fetch again" button share this lock. */
+export const syncResultsLocked = (now: number, opts: { force?: boolean } = {}) => withLock("chokprathan-admin:lotto-sync", () => syncResults(now, opts));
+
+export async function syncResults(now: number, opts: { force?: boolean; fetcher?: typeof fetch } = {}) {
+  const none = { calls: 0, stored: 0 };
+  if (!lottoApiConfigured()) return none;
+  const rows = await waiting(now);
+  const dates = new Set(rows.map((r) => wantedDate(r.draw_at, r.day_offset)));
+  // "Fetch again" also re-reads recent days, so a changed result is noticed.
+  if (opts.force)
+    for (const s of await q<{ api_date: string }>("SELECT DISTINCT api_date FROM lotto_api_results WHERE fetched_at > ?", now - GIVE_UP_MS)) dates.add(s.api_date);
+  if (dates.size === 0) return none;
+  const last = (await getSyncStatus())?.last_try_at ?? 0;
+  if (!opts.force && now - last < GAP_MS) return none;
+
+  let calls = 0;
+  let stored = 0;
+  let error: string | null = null;
+  for (const date of dates) {
+    const answer = await fetchApiDay(date, opts.fetcher);
+    calls++;
+    if (!answer.ok) {
+      error = answer.error;
+      continue;
+    }
+    for (const p of pickStores(rows, date, answer.entries)) {
+      await run(
+        `INSERT INTO lotto_api_results (round_id, slug, api_date, number, under_digits, canceled, raw, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE slug = VALUES(slug), api_date = VALUES(api_date), number = VALUES(number), under_digits = VALUES(under_digits),
+           canceled = VALUES(canceled), raw = VALUES(raw), fetched_at = VALUES(fetched_at), changed_at = NULL, latest_raw = NULL`,
+        p.roundId,
+        p.slug,
+        date,
+        p.number,
+        p.under,
+        p.canceled ? 1 : 0,
+        answer.raw.get(p.slug) ?? "{}",
+        now,
+      );
+      stored++;
+    }
+    const kept = await q<Kept>("SELECT round_id, slug, number, under_digits, canceled FROM lotto_api_results WHERE api_date = ?", date);
+    for (const c of changedRows(kept, date, answer.entries))
+      await run("UPDATE lotto_api_results SET changed_at = COALESCE(changed_at, ?), latest_raw = ? WHERE round_id = ?", now, answer.raw.get(c.slug) ?? "{}", c.roundId);
+  }
+  await run(
+    `INSERT INTO lotto_api_sync (id, last_try_at, last_ok_at, last_error) VALUES (1, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE last_try_at = VALUES(last_try_at), last_ok_at = COALESCE(VALUES(last_ok_at), last_ok_at), last_error = VALUES(last_error)`,
+    now,
+    error ? null : now,
+    error,
+  );
+  return { calls, stored };
+}
+
+export interface LinkRow { lotto_id: number; slug: string; day_offset: number; enabled: number }
+
+export const listLinks = () => tolerateMissingTable(() => q<LinkRow>("SELECT lotto_id, slug, day_offset, enabled FROM lotto_api_links"), []);
+
+export async function saveLink(lottoId: number, v: { slug: string; dayOffset: 0 | -1; enabled: boolean }, actorId: number, now = Date.now()) {
+  const lotto = await getLotto(lottoId);
+  if (!lotto) return { ok: false as const, reason: "notFound" as const };
+  if (v.enabled && !mayLink(lotto.format, lotto.schedule.kind)) return { ok: false as const, reason: "notEligible" as const };
+  if (!/^[a-z0-9_-]{1,64}$/.test(v.slug)) return { ok: false as const, reason: "badSlug" as const };
+  await run(
+    `INSERT INTO lotto_api_links (lotto_id, slug, day_offset, enabled, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE slug = VALUES(slug), day_offset = VALUES(day_offset), enabled = VALUES(enabled), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)`,
+    lottoId,
+    v.slug,
+    v.dayOffset,
+    v.enabled ? 1 : 0,
+    actorId,
+    now,
+  );
+  await audit(actorId, "lotto.api_link", `lotto:${lottoId}`, v, now);
+  return { ok: true as const };
+}
+
+export interface FetchedRow { round_id: number; number: string | null; under_digits: string | null; canceled: number; fetched_at: number; changed_at: number | null }
+
+/** What was fetched for these rounds, only while their lottery is still linked to the same entry. */
+export async function fetchedFor(roundIds: number[]): Promise<FetchedRow[]> {
+  if (roundIds.length === 0) return [];
+  return tolerateMissingTable(
+    () =>
+      q<FetchedRow>(
+        `SELECT f.round_id, f.number, f.under_digits, f.canceled, f.fetched_at, f.changed_at
+         FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id JOIN lotto_api_links k ON k.lotto_id = r.lotto_id AND k.slug = f.slug AND k.enabled = 1
+         WHERE f.round_id IN (${roundIds.map(() => "?").join(",")})`,
+        ...roundIds,
+      ),
+    [],
+  );
+}

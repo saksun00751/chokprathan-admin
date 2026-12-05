@@ -9,6 +9,7 @@ import { refreshRoundConfigs } from "./round-configs";
 import { settlePendingGuesses } from "./activities";
 import { rollupStats } from "@/server/stats/rollup";
 import { syncIfDue } from "./game-sync";
+import { syncResultsLocked } from "./lotto-sync";
 import { sealAudit, verifyAudit } from "./audit";
 
 /**
@@ -99,6 +100,8 @@ export async function tick(now = Date.now()) {
   }
   // The game catalog calls the aggregator for minutes at worst: it must not delay rounds and payouts.
   void syncIfDue(now);
+  // Outside the tick lock too: a slow result API must not hold up payouts.
+  void syncResultsLocked(now).catch((error) => console.error("[scheduler] lotto results", error));
 }
 
 /** Start the timer once per process (called from instrumentation at server start). */
