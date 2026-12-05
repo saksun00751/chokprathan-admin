@@ -109,6 +109,8 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      apiResults: "Results of linked lotteries are filled in for you; they are paid only after staff tick them as checked",
+      apiLink: "Lotteries can be linked to a result API entry in lottery settings (once the API is set up)",
       drawTimeHint: "Lottery settings now show the result time worked out from the closing time",
       memberCheckinCards: "Daily check-in now shows a card for each of the 7 days, on the home and activities pages",
       memberHomeTidy: "Tidier home page: the wallet comes first, and a message shows when there are no results yet",
