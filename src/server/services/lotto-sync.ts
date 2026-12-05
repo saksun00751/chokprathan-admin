@@ -1,17 +1,32 @@
 import "server-only";
 import { changedRows, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
-import { q, q1, run, tolerateMissingTable, withLock } from "@/server/db";
+import { q, q1, run, withLock } from "@/server/db";
 import type { Fetched } from "@/domain/result-values";
 import { fetchApiDay, lottoApiConfigured } from "@/server/lotto-api";
 import { audit } from "./audit";
 import { getLotto } from "./lottos";
+
+/**
+ * The result API is an extra: a server whose migration (1146) or grants (1142) are not in place yet
+ * must still show and pay results typed by hand.
+ */
+async function optional<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    const errno = (error as { errno?: number }).errno;
+    if (errno !== 1146 && errno !== 1142) throw error;
+    if (errno === 1142) console.error("[lotto results] no database grant yet: run the result API section of scripts/grants.sql");
+    return fallback;
+  }
+}
 
 const GAP_MS = 60_000;
 const GIVE_UP_MS = 3 * 24 * 60 * 60_000;
 
 /** Linked rounds past their draw time that have nothing fetched yet. */
 const waiting = (now: number) =>
-  tolerateMissingTable(() => q<Waiting>(
+  optional(() => q<Waiting>(
     `SELECT r.id AS round_id, r.draw_at, k.slug, k.day_offset
      FROM rounds r JOIN lotto_api_links k ON k.lotto_id = r.lotto_id AND k.enabled = 1
      LEFT JOIN lotto_api_results f ON f.round_id = r.id AND f.slug = k.slug
@@ -24,7 +39,7 @@ const waiting = (now: number) =>
 type SyncStatus = { last_try_at: number | null; last_ok_at: number | null; last_error: string | null };
 
 export const getSyncStatus = () =>
-  tolerateMissingTable(async () => (await q1<SyncStatus>("SELECT last_try_at, last_ok_at, last_error FROM lotto_api_sync WHERE id = 1")) ?? null, null);
+  optional(async () => (await q1<SyncStatus>("SELECT last_try_at, last_ok_at, last_error FROM lotto_api_sync WHERE id = 1")) ?? null, null);
 
 /** One fetch at a time across every instance: the timer and the "fetch again" button share this lock. */
 export const syncResultsLocked = (now: number, opts: { force?: boolean } = {}) => withLock("chokprathan-admin:lotto-sync", () => syncResults(now, opts));
@@ -83,7 +98,7 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
 
 export interface LinkRow { lotto_id: number; slug: string; day_offset: number; enabled: number }
 
-export const listLinks = () => tolerateMissingTable(() => q<LinkRow>("SELECT lotto_id, slug, day_offset, enabled FROM lotto_api_links"), []);
+export const listLinks = () => optional(() => q<LinkRow>("SELECT lotto_id, slug, day_offset, enabled FROM lotto_api_links"), []);
 
 export async function saveLink(lottoId: number, v: { slug: string; dayOffset: 0 | -1; enabled: boolean }, actorId: number, now = Date.now()) {
   const lotto = await getLotto(lottoId);
@@ -109,7 +124,7 @@ export interface FetchedRow { round_id: number; number: string | null; under_dig
 /** What was fetched for these rounds, only while their lottery is still linked to the same entry. */
 export async function fetchedFor(roundIds: number[]): Promise<FetchedRow[]> {
   if (roundIds.length === 0) return [];
-  return tolerateMissingTable(
+  return optional(
     () =>
       q<FetchedRow>(
         `SELECT f.round_id, f.number, f.under_digits, f.canceled, f.fetched_at, f.changed_at
@@ -123,7 +138,7 @@ export async function fetchedFor(roundIds: number[]): Promise<FetchedRow[]> {
 
 /** Paid rounds whose result the API has changed in the last few days. */
 export const changedResulted = (now: number) =>
-  tolerateMissingTable(
+  optional(
     () =>
       q<{ round_id: number }>(
         `SELECT f.round_id FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
