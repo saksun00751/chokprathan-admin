@@ -36,6 +36,8 @@ import { auditIntegrity } from "@/server/services/audit";
 import { bankMoves, listBankAccounts, payoutAccounts } from "@/server/services/banks";
 import { getEmployee, loginUrl, needsTotpSetup, requireEmployee } from "@/server/session";
 import { redirect } from "next/navigation";
+import { lottoApiConfigured } from "@/server/lotto-api";
+import { listLinks } from "@/server/services/lotto-sync";
 
 /** Whether the SMS provider the member app sends one-time codes with is configured in this environment. */
 const smsConfigured = () => {
@@ -536,6 +538,17 @@ export async function getAdminLottos(): Promise<Lotto[]> {
   await requireEmployee("lottos.manage");
   await io();
   return listLottos({ includeDisabled: true });
+}
+
+/** Result-API links, or null while the API is not configured. The API itself is not called while a page renders. */
+export async function getAdminLottoLinks() {
+  const { lang, t } = await getI18n();
+  await requireEmployee("lottos.manage");
+  await io();
+  if (!lottoApiConfigured()) return null;
+  const [links, lottos] = await Promise.all([listLinks(), listLottos({ includeDisabled: true })]);
+  const names = new Map(lottos.map((l) => [l.id, lottoShort(l, lang, t)]));
+  return links.map((l) => ({ lottoId: l.lotto_id, name: names.get(l.lotto_id) ?? "", slug: l.slug, dayOffset: l.day_offset, enabled: l.enabled === 1 }));
 }
 
 export async function getAdminPackages() {

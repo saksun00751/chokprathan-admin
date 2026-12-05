@@ -62,6 +62,10 @@ import { isProductId, MAX_BULK_PRODUCTS } from "@/domain/game-admin";
 import { updateBranding } from "@/server/services/branding";
 import { invalidate } from "@/server/cache";
 import { employeeFor, getEmployee, needsTotpSetup } from "@/server/session";
+import { addDays, dayKey } from "@/core/rules/time";
+import type { ApiEntry } from "@/domain/lotto-api";
+import { fetchApiDay } from "@/server/lotto-api";
+import { saveLink } from "@/server/services/lotto-sync";
 
 const done = (message: string): ActionResult => {
   refresh();
@@ -1366,4 +1370,41 @@ export async function syncGamesAction(): Promise<ActionResult> {
     console.error("[games] manual sync failed:", error instanceof Error ? error.message : error);
     return { ok: false, error: g.e.games.syncFailed };
   }
+}
+
+/* ---------- lottery result API ---------- */
+
+/** Yesterday's entries (a finished day), kept a few minutes: the API's call limit is not published. */
+let apiEntries: { at: number; date: string; entries: ApiEntry[] } | null = null;
+const API_ENTRIES_MS = 5 * 60_000;
+
+export async function loadApiEntriesAction(): Promise<ActionResult<{ date: string; entries: ApiEntry[] }>> {
+  const g = await gate("lottos.manage");
+  if ("refusal" in g) return g.refusal;
+  const now = Date.now();
+  const date = addDays(dayKey(now), -1);
+  if (!apiEntries || apiEntries.date !== date || now - apiEntries.at > API_ENTRIES_MS) {
+    const r = await fetchApiDay(date);
+    if (!r.ok) {
+      const { t } = await serverI18n();
+      return { ok: false, error: fmt(t.admin.ops.lottos.api.loadFailed, { error: r.error }) };
+    }
+    apiEntries = { at: now, date, entries: r.entries };
+  }
+  return { ok: true, data: { date, entries: apiEntries.entries } };
+}
+
+const linkSchema = z.object({ slug: z.string(), dayOffset: z.union([z.literal(0), z.literal(-1)]), enabled: z.boolean() });
+
+export async function saveLottoLinkAction(lottoId: number, input: unknown): Promise<ActionResult> {
+  const g = await gate("lottos.manage");
+  if ("refusal" in g) return g.refusal;
+  if (!isId(lottoId)) return { ok: false, error: g.e.admin.lottoNotFound };
+  const parsed = linkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: g.e.generic.invalid };
+  const r = await saveLink(lottoId, parsed.data, g.viewer.id);
+  const { t } = await serverI18n();
+  const api = t.admin.ops.lottos.api;
+  if (!r.ok) return { ok: false, error: r.reason === "notFound" ? g.e.admin.lottoNotFound : r.reason === "notEligible" ? api.notEligible : api.badSlug };
+  return done(api.saved);
 }

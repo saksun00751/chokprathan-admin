@@ -26,11 +26,18 @@ import { saveLottoAction } from "@/server/actions/admin";
 import type { Lotto } from "@/server/services/lottos";
 import { DrawTimeHint, ScheduleFields, scheduleText, TextField } from "./schedule-fields";
 import { TierEditor } from "./tier-editor";
+import { LottoLink, type LottoLinkInfo } from "./lotto-link";
 
 const TABS = ["general", "schedule", "rates"] as const;
 type Tab = (typeof TABS)[number];
 
-type Shared = { groups: LottoGroupInfo[]; rates: Record<BetTypeCode, number>; risk: Record<BetTypeCode, RiskProfile> };
+type Shared = {
+  groups: LottoGroupInfo[];
+  rates: Record<BetTypeCode, number>;
+  risk: Record<BetTypeCode, RiskProfile>;
+  /** null while the result API is not configured */
+  links: LottoLinkInfo[] | null;
+};
 
 export function LottoList({ lottos, ...shared }: Shared & { lottos: Lotto[] }) {
   const { lang, t } = useI18n();
@@ -108,6 +115,7 @@ function LottoItem({ lotto: l, hidden, ...shared }: Shared & { lotto: Lotto; hid
           <span className="text-sm font-semibold text-brand group-open:hidden">{lo.edit}</span>
         </summary>
         <LottoForm lotto={l} {...shared} />
+        {shared.links && <LottoLink lotto={l} links={shared.links} />}
       </details>
     </li>
   );
