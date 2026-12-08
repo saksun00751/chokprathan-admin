@@ -30,7 +30,7 @@ async function Body() {
     );
   return (
     <div className="flex flex-col gap-5">
-      <AutoPaySettings value={board.autoPay} />
+      <AutoPaySettings value={board.autoPay} lineAlerts={board.lineAlerts} />
       <LinkBoard lottos={board.lottos} links={board.links} latest={board.latest} />
     </div>
   );

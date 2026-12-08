@@ -10,6 +10,7 @@ import { settlePendingGuesses } from "./activities";
 import { rollupStats } from "@/server/stats/rollup";
 import { syncIfDue } from "./game-sync";
 import { publishFetched, syncResultsLocked } from "./lotto-sync";
+import { sendResultAlertsLocked } from "./result-alerts";
 import { sealAudit, verifyAudit } from "./audit";
 
 /**
@@ -103,6 +104,8 @@ export async function tick(now = Date.now()) {
   void syncIfDue(now);
   // Outside the tick lock too: a slow result API must not hold up payouts.
   void syncResultsLocked(now).catch((error) => console.error("[scheduler] lotto results", error));
+  // LINE too: a slow push must not hold up payouts.
+  void sendResultAlertsLocked(now).catch((error) => console.error("[scheduler] line alerts", error));
 }
 
 /** Start the timer once per process (called from instrumentation at server start). */

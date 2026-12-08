@@ -30,6 +30,7 @@ import { ambCallbackUrl, ambPrefix, ambStatus } from "@/server/amb";
 import { blockedAmong, blocksFor, listBlocks, othersBlocked, type BlockRow } from "@/server/services/blocklist";
 import { isBlockKind, type Identity } from "@/domain/blocklist";
 import { getSetting, getSettings } from "@/server/services/settings";
+import { lineAlertRecipients, lineAlertsConfigured, lineAlertStatus } from "@/server/services/result-alerts";
 import { listRoles, listStaff, listStaffNames } from "@/server/services/employees";
 import { recentStaffSignIns } from "@/server/logs";
 import { auditIntegrity } from "@/server/services/audit";
@@ -581,11 +582,19 @@ export async function getAdminLinkBoard() {
   await requireEmployee("lottos.manage");
   await io();
   if (!lottoApiConfigured()) return { configured: false as const };
-  const [ready, links, lottos, latest, autoPay] = await Promise.all([apiReady(), getAdminLottoLinks(), listLottos({ includeDisabled: true }), latestFetched(), getSetting("autoPay")]);
+  const [ready, links, lottos, latest, autoPay, alertStatus] = await Promise.all([
+    apiReady(),
+    getAdminLottoLinks(),
+    listLottos({ includeDisabled: true }),
+    latestFetched(),
+    getSetting("autoPay"),
+    lineAlertStatus(),
+  ]);
   return {
     configured: true as const,
     ready,
     autoPay,
+    lineAlerts: { configured: lineAlertsConfigured(), recipients: lineAlertRecipients(), last: alertStatus },
     lottos,
     links: links ?? [],
     latest: latest.map((f) => ({ lottoId: f.lotto_id, dayKey: f.day_key, number: f.number, under: f.under_digits, canceled: f.canceled === 1, fetchedAt: f.fetched_at })),

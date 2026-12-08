@@ -51,6 +51,7 @@ import { cancelRound, closeRoundNow, reconcileRounds, createRound } from "@/serv
 import { applyConfigToRound, refreshRoundConfigs } from "@/server/services/round-configs";
 import { saveActivity } from "@/server/services/activity-settings";
 import { getSetting, getSettings, setSetting } from "@/server/services/settings";
+import { sendTestAlert } from "@/server/services/result-alerts";
 import { createStaff, deleteRole, deleteStaff, resetStaffPassword, resetStaffTotp, saveRole, updateStaff } from "@/server/services/employees";
 import { InsufficientFundsError, move } from "@/server/services/wallet";
 import { saveGameIcon } from "@/server/game-icons";
@@ -1427,6 +1428,16 @@ export async function saveAutoPayAction(input: unknown): Promise<ActionResult> {
   });
   const { t } = await serverI18n();
   return done(t.admin.ops.lottoLinks.autoPay.saved);
+}
+
+/** Push a test message to the LINE alert recipients. */
+export async function sendTestLineAlertAction(): Promise<ActionResult> {
+  const g = await gate("lottos.manage");
+  if ("refusal" in g) return g.refusal;
+  const { t } = await serverI18n();
+  const l = t.admin.ops.lottoLinks.lineAlerts;
+  const r = await sendTestAlert();
+  return r.ok ? done(l.testSent) : { ok: false, error: r.error === "not configured" ? l.off : fmt(l.testFailed, { error: r.error }) };
 }
 
 const REFETCH_GAP_MS = 15_000;

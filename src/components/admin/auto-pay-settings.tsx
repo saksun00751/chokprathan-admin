@@ -7,12 +7,23 @@ import { Input } from "@/components/ui/field";
 import { Card } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/i18n/client";
-import { fmt, formatNumber } from "@/i18n/format";
-import { saveAutoPayAction } from "@/server/actions/admin";
+import { fmt, formatDateTime, formatNumber } from "@/i18n/format";
+import { saveAutoPayAction, sendTestLineAlertAction } from "@/server/actions/admin";
+
+export interface LineAlertsInfo { configured: boolean; recipients: number; last: { at: number; error: string | null } | null }
 
 /** The one switch for paying from the API, and the payout above which a person looks first. */
-export function AutoPaySettings({ value }: { value: { enabled: boolean; maxBaht: number } }) {
-  const a = useI18n().t.admin.ops.lottoLinks.autoPay;
+export function AutoPaySettings({ value, lineAlerts }: { value: { enabled: boolean; maxBaht: number }; lineAlerts: LineAlertsInfo }) {
+  const { lang, t } = useI18n();
+  const a = t.admin.ops.lottoLinks.autoPay;
+  const la = t.admin.ops.lottoLinks.lineAlerts;
+  const [testing, startTest] = useTransition();
+  const sendTest = () =>
+    startTest(async () => {
+      const r = await sendTestLineAlertAction();
+      if (r.ok) toast.success(r.message ?? la.testSent);
+      else toast.error(r.error);
+    });
   const toast = useToast();
   const ask = useConfirm();
   const [pending, start] = useTransition();
@@ -59,6 +70,24 @@ export function AutoPaySettings({ value }: { value: { enabled: boolean; maxBaht:
       <Button type="button" className="self-start" loading={pending} disabled={!changed} onClick={save}>
         {a.save}
       </Button>
+      <div className="flex flex-wrap items-start gap-3 border-t border-line pt-4">
+        <div className="min-w-0 flex-1 text-sm">
+          <h3 className="font-semibold">{la.title}</h3>
+          <p className="text-ink-2">{lineAlerts.configured ? fmt(la.on, { n: formatNumber(lineAlerts.recipients) }) : la.off}</p>
+          {lineAlerts.last && (
+            <p className={lineAlerts.last.error ? "text-xs text-danger" : "text-xs text-ink-3"}>
+              {lineAlerts.last.error
+                ? fmt(la.lastError, { time: formatDateTime(lineAlerts.last.at, lang), error: lineAlerts.last.error })
+                : fmt(la.lastOk, { time: formatDateTime(lineAlerts.last.at, lang) })}
+            </p>
+          )}
+        </div>
+        {lineAlerts.configured && (
+          <Button type="button" variant="secondary" loading={testing} onClick={sendTest}>
+            {la.test}
+          </Button>
+        )}
+      </div>
     </Card>
   );
 }

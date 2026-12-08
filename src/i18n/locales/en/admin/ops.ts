@@ -104,7 +104,27 @@ export const ops: typeof th = {
     older: "Next",
     page: "Page {n}",
   },
+  lineAlerts: {
+    title: "⚠ Back office: results to look at",
+    more: "and {n} more on the results page",
+    changed: "• {lotto} {round}: the API changed its answer after it was paid. Check the results page",
+    canceled: "• {lotto} {round}: the API says the draw was cancelled. Decide on the results page",
+    held: "• {lotto} {round}: would pay {payout} baht, above the ceiling. Not paid; waiting for staff",
+    fetchDown: "• Fetching from the result API has failed for {minutes} minutes: {error}",
+    fetchNever: "• Fetching from the result API has never succeeded: {error}",
+    test: "A test alert from the back office. If you can read this, it works.",
+  },
   lottoLinks: {
+    lineAlerts: {
+      title: "LINE alerts",
+      on: "On: sent to {n} recipients when the API changes a paid answer, cancels a draw, a round is above the ceiling, or fetching has failed for over 15 minutes",
+      off: "Not set up: put LINE_ALERT_TOKEN and LINE_ALERT_TO in the server's env file (see .env.example)",
+      lastOk: "Last sent {time}",
+      lastError: "Last send {time} failed: {error}",
+      test: "Send a test message",
+      testSent: "Test message sent",
+      testFailed: "Not sent: {error}",
+    },
     autoPay: {
       title: "Automatic results from the API",
       runningHint: "On: linked lotteries with fetching on are resulted and paid by the system when the API answers",
@@ -159,6 +179,7 @@ export const ops: typeof th = {
     items: {
       govTwoBoxes: "The government lottery result now takes two boxes: first prize and bottom two",
       memberNoThrees: "Front-three and bottom-three bets on the government lottery are no longer taken",
+      lineAlerts: "LINE alerts when the API changes a paid answer, cancels a draw, a round is above the ceiling, or fetching fails, through a LINE Official Account",
       autoPayControl: "One switch pauses automatic results for every lottery, and a payout ceiling sends large rounds to staff first. Set them in Result API links",
       historyApi: "Result history tells rounds the system paid from the API apart from its random draws",
       resultsQueue: "The results page shows only rounds a person must act on: those to check come first, rounds waiting for the API are folded below, and the menu count counts real work only",

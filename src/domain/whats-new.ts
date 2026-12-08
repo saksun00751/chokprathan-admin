@@ -25,7 +25,7 @@ export type WhatsNewKey =
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
   | "memberHomeTidy" | "memberCheckinCards"
-  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl";
+  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl" | "lineAlerts";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -46,6 +46,7 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-08",
     items: [
+      { key: "lineAlerts", area: "admin", kind: "added", link: { href: "/lotto-links", need: "lottos.manage" } },
       { key: "autoPayControl", area: "admin", kind: "added", link: { href: "/lotto-links", need: "lottos.manage" } },
       { key: "historyApi", area: "admin", kind: "changed", link: { href: "/result-history", need: "rounds.view" } },
       { key: "resultsQueue", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } },
