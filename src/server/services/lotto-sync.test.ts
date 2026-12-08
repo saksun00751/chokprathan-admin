@@ -233,14 +233,25 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     expect(await publishFetched(now)).toBe(1);
   });
 
-  test("a ceiling holds only rounds that would pay more than it", async () => {
+  test("a ceiling holds a round that would pay more than it, and pays it once the ceiling allows", async () => {
     await link();
     await sync(now);
-    await setSetting("autoPay", { enabled: true, maxBaht: 1 });
-    // No bills: it pays nothing, which is not above the ceiling.
-    expect(await publishFetched(now)).toBe(1);
-    expect(await heldRounds()).toEqual(new Map());
-    await setSetting("autoPay", { enabled: true, maxBaht: 0 });
+    const user = (await run("INSERT INTO users (password_hash, ref_code, created_at) VALUES ('x', 'CEIL0001', 1)")).lastId;
+    const bill = (await run("INSERT INTO bills (code, user_id, round_id, total_stake, created_at) VALUES ('CPCEIL', ?, ?, 1000, 1)", user, round)).lastId;
+    // "89025" pays top two 25: 950 baht.
+    await run("INSERT INTO bill_items (bill_id, round_id, bet_type, number, stake, segments, rate100, potential) VALUES (?, ?, 'top2', '25', 10, '[]', 9500, 95000)", bill, round);
+    try {
+      await setSetting("autoPay", { enabled: true, maxBaht: 500 });
+      expect(await publishFetched(now)).toBe(0);
+      expect((await status(round)).status).toBe("scheduled");
+      expect(await heldRounds()).toEqual(new Map([[round, 95000]]));
+      await setSetting("autoPay", { enabled: true, maxBaht: 1000 });
+      expect(await publishFetched(now)).toBe(1);
+      expect((await status(round)).status).toBe("resulted");
+      expect(await heldRounds()).toEqual(new Map());
+    } finally {
+      await setSetting("autoPay", { enabled: true, maxBaht: 0 });
+    }
   });
 
   test("never pays rounds older than the fetch window", async () => {
