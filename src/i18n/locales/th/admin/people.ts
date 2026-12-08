@@ -324,6 +324,7 @@ export const people = {
       "risk.manual.clear": "ยกเลิกอั้นเลข",
       "settings.risk": "แก้อัตราจ่ายและเกณฑ์อั้น",
       "settings.site": "แก้ตั้งค่าเว็บ",
+      "settings.auto_pay": "ตั้งค่าออกผลอัตโนมัติจาก API",
       "lotto.update": "แก้ประเภทหวย",
       "lotto.create": "เพิ่มหวย",
       "lotto.group.enable": "เปิดหวยทั้งกลุ่ม",

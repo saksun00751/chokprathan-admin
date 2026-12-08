@@ -326,6 +326,7 @@ export const people: typeof th = {
       "risk.manual.clear": "បានដកការកំណត់លេខ",
       "settings.risk": "បានកែអត្រាសង និងកម្រិតកំណត់",
       "settings.site": "បានកែការកំណត់គេហទំព័រ",
+      "settings.auto_pay": "កំណត់ការចេញលទ្ធផលដោយស្វ័យប្រវត្តិពី API",
       "lotto.update": "បានកែប្រភេទឆ្នោត",
       "lotto.create": "បានបន្ថែមឆ្នោត",
       "lotto.group.enable": "បានបើកក្រុមឆ្នោត",

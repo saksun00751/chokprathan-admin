@@ -326,6 +326,7 @@ export const people: typeof th = {
       "risk.manual.clear": "ဂဏန်းကန့်သတ်ချက် ဖယ်ခဲ့",
       "settings.risk": "နှုန်းနှင့် အဆင့် ပြောင်းခဲ့",
       "settings.site": "ဝဘ်ဆိုက် ဆက်တင် ပြောင်းခဲ့",
+      "settings.auto_pay": "API မှ အလိုအလျောက် ရလဒ်ထုတ်ခြင်း သတ်မှတ်",
       "lotto.update": "ထီ ပြင်ခဲ့",
       "lotto.create": "ထီထည့်ခဲ့",
       "lotto.group.enable": "ထီအုပ်စု ဖွင့်ခဲ့",

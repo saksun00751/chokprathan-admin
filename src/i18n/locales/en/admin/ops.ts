@@ -105,6 +105,22 @@ export const ops: typeof th = {
     page: "Page {n}",
   },
   lottoLinks: {
+    autoPay: {
+      title: "Automatic results from the API",
+      runningHint: "On: linked lotteries with fetching on are resulted and paid by the system when the API answers",
+      pausedHint: "Paused: answers are still fetched and filled in, but nothing is paid by itself; staff tick every round",
+      enabled: "Let the system result and pay",
+      on: "On",
+      off: "Paused",
+      max: "Payout ceiling per round (baht)",
+      noMax: "No ceiling",
+      maxValue: "{baht} baht",
+      maxHint: "A round that would pay more is not paid by the system; it moves to \"Check first\" on the results page. Empty = no ceiling",
+      save: "Save",
+      saved: "Automatic results saved",
+      confirmTitle: "Save automatic results?",
+      turnOnNote: "Once on, the system pays closed rounds that have an API answer right away, including those of the last 3 days",
+    },
     title: "Result API links",
     description: "Which entry of the result API each lottery reads. A linked lottery with fetching on gets its result and pays out as soon as the API answers",
     tabs: {
@@ -143,6 +159,7 @@ export const ops: typeof th = {
     items: {
       govTwoBoxes: "The government lottery result now takes two boxes: first prize and bottom two",
       memberNoThrees: "Front-three and bottom-three bets on the government lottery are no longer taken",
+      autoPayControl: "One switch pauses automatic results for every lottery, and a payout ceiling sends large rounds to staff first. Set them in Result API links",
       historyApi: "Result history tells rounds the system paid from the API apart from its random draws",
       resultsQueue: "The results page shows only rounds a person must act on: those to check come first, rounds waiting for the API are folded below, and the menu count counts real work only",
       laosApi: "Lao four-digit lotteries can now be linked to the API; the system results them on its own only when the bottom two match the last four digits, otherwise staff type the result",
@@ -355,6 +372,9 @@ export const ops: typeof th = {
   },
   results: {
     queue: {
+      held: "This round would pay {payout}, above the ceiling, so the system did not pay it. Compare with the official announcement, then tick to pay",
+      paused: "Automatic results are paused. API answers are still filled in, but every round must be ticked by staff.",
+      pausedLink: "Settings in Result API links",
       checkTitle: "Check first ({n})",
       checkHint: "The API reports no draw, its answer changed, or front/bottom-three bets are still pending. Compare with the official announcement before typing a result or cancelling the round",
       threes: "Front-three or bottom-three bets are still pending, so this round cannot take a result. Cancel it on the round page to refund them",

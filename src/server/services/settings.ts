@@ -24,6 +24,8 @@ const DEFAULTS = {
   activities: DEFAULT_ACTIVITIES,
   theme: { id: DEFAULT_THEME as ThemeId },
   install: { mode: null as "production" | "staging" | null, at: 0 },
+  /** Results paid from the result API with nobody in between. maxBaht 0: no ceiling. */
+  autoPay: { enabled: true, maxBaht: 0 },
 };
 
 export type SettingKey = keyof typeof DEFAULTS;

@@ -6,7 +6,8 @@ import type { Fetched } from "@/domain/result-values";
 import { fetchApiDay, lottoApiConfigured } from "@/server/lotto-api";
 import { audit } from "./audit";
 import { getLotto } from "./lottos";
-import { submitApiResult } from "./results";
+import { previewResult, submitApiResult } from "./results";
+import { getSetting } from "./settings";
 
 /**
  * The result API is an extra: a server whose migration (1146) or grants (1142) are not in place yet
@@ -127,6 +128,12 @@ type Ready = { round_id: number; slug: string; format: ResultFormat; number: str
  */
 export async function publishFetched(now: number, limit = 100): Promise<number> {
   if (!lottoApiConfigured()) return 0;
+  const auto = await getSetting("autoPay");
+  // Paused: answers are still fetched and filled in for staff, but nothing is paid.
+  if (!auto.enabled) {
+    await saveHeld(new Map(), now);
+    return 0;
+  }
   const rows = await optional(() => q<Ready>(
     `SELECT r.id AS round_id, f.slug, l.format, f.number, f.under_digits, f.canceled
      FROM lotto_api_results f
@@ -142,10 +149,20 @@ export async function publishFetched(now: number, limit = 100): Promise<number> 
     limit,
   ), []);
   let paid = 0;
+  const held = new Map<number, number>();
   for (const r of rows) {
     const input = autoInput(r.format, { number: r.number, under: r.under_digits, canceled: r.canceled === 1 });
     if (!input) continue;
     try {
+      // Above the ceiling a person looks first. The round is closed, so what it would pay cannot change.
+      if (auto.maxBaht > 0) {
+        const preview = await previewResult(r.round_id, input, now);
+        if (!preview.ok) continue;
+        if (preview.preview.payout > auto.maxBaht * 100) {
+          held.set(r.round_id, preview.preview.payout);
+          continue;
+        }
+      }
       const outcome = await submitApiResult(r.round_id, input, r.slug, now);
       if (outcome.ok) paid++;
       else console.error(`[lotto results] round ${r.round_id} not paid from the API: ${outcome.error}`);
@@ -153,7 +170,25 @@ export async function publishFetched(now: number, limit = 100): Promise<number> 
       console.error(`[lotto results] round ${r.round_id} failed:`, error instanceof Error ? error.message : error);
     }
   }
+  await saveHeld(held, now);
   return paid;
+}
+
+const HELD = "auto_pay_held";
+
+/** Rounds the system did not pay because they would pay more than the ceiling: round id to satang. */
+export async function heldRounds(): Promise<Map<number, number>> {
+  const row = await q1<{ value: string }>("SELECT `value` FROM system_status WHERE name = ?", HELD);
+  const parsed = row ? (JSON.parse(row.value) as Record<string, number>) : {};
+  return new Map(Object.entries(parsed).map(([id, payout]) => [Number(id), payout]));
+}
+
+/** Rewritten on every run, so a round paid or typed by staff drops off by itself. Written only when it changes. */
+async function saveHeld(held: Map<number, number>, now: number) {
+  const value = JSON.stringify(Object.fromEntries([...held].sort(([a], [b]) => a - b)));
+  const row = await q1<{ value: string }>("SELECT `value` FROM system_status WHERE name = ?", HELD);
+  if ((row?.value ?? "{}") === value) return;
+  await run("INSERT INTO system_status (name, `value`, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), updated_at = VALUES(updated_at)", HELD, value, now);
 }
 
 export interface LatestFetched { lotto_id: number; day_key: string; number: string | null; under_digits: string | null; canceled: number; fetched_at: number }

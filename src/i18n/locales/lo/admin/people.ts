@@ -325,6 +325,7 @@ export const people: typeof th = {
       "risk.manual.clear": "ຍົກເລີກອັ້ນເລກ",
       "settings.risk": "ແກ້ອັດຕາຈ່າຍ ແລະ ເກນອັ້ນ",
       "settings.site": "ແກ້ຕັ້ງຄ່າເວັບ",
+      "settings.auto_pay": "ຕັ້ງຄ່າອອກຜົນອັດຕະໂນມັດຈາກ API",
       "lotto.update": "ແກ້ປະເພດຫວຍ",
       "lotto.create": "ເພີ່ມຫວຍ",
       "lotto.group.enable": "ເປີດຫວຍທັງກຸ່ມ",

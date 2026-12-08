@@ -1,4 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ApiSyncBar } from "@/components/admin/api-sync-bar";
 import { ApiWaiting } from "@/components/admin/api-waiting";
@@ -24,7 +25,7 @@ export default async function ResultsPage() {
 }
 
 async function Body() {
-  const [{ rounds, groups, sync }, { t }] = await Promise.all([getAwaitingResults(), getI18n()]);
+  const [{ rounds, groups, sync, autoPay }, { t }] = await Promise.all([getAwaitingResults(), getI18n()]);
   // Rounds the API may still answer are only listed, folded: the work is the rest.
   const work = rounds.flatMap((r) => (r.needs === "waiting" ? [] : [{ ...r, needs: r.needs }]));
   const waiting = rounds.flatMap((r) =>
@@ -33,6 +34,14 @@ async function Body() {
   return (
     <section aria-labelledby="to-enter" className="flex flex-col gap-4">
       {sync && <ApiSyncBar sync={sync} />}
+      {autoPay && !autoPay.enabled && (
+        <p role="status" className="rounded-card border border-danger/40 bg-danger/5 px-4 py-3 text-sm font-medium text-danger">
+          {t.admin.ops.results.queue.paused}{" "}
+          <Link href="/lotto-links" className="underline">
+            {t.admin.ops.results.queue.pausedLink}
+          </Link>
+        </p>
+      )}
       {work.length === 0 ? (
         <Card>
           <EmptyState icon={<CheckCircle2 className="size-6" aria-hidden="true" />} title={t.admin.ops.results.emptyTitle} description={t.admin.ops.results.emptyBody} />

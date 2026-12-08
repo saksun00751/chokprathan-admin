@@ -3,7 +3,8 @@ import { bkkMs } from "@/core/rules/time";
 import { invalidate } from "@/server/cache";
 import { q, q1, run } from "@/server/db";
 import { hasTestDb, resetDb } from "@/test/db";
-import { changedResulted, fetchedFor, getSyncStatus, publishFetched, saveLink, syncResults, toFetched } from "./lotto-sync";
+import { setSetting } from "./settings";
+import { changedResulted, fetchedFor, getSyncStatus, heldRounds, publishFetched, saveLink, syncResults, toFetched } from "./lotto-sync";
 
 const STAFF = 1;
 const now = bkkMs(2026, 12, 4, 18, 0);
@@ -202,6 +203,26 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     await run("UPDATE lotto_api_results SET number = '35169', under_digits = '51' WHERE round_id = ?", draw);
     expect(await publishFetched(now)).toBe(1);
     expect(JSON.parse((await status(draw)).result!)).toEqual({ top4: "5169", top3: "169", bottom2: "51" });
+  });
+
+  test("pays nothing while auto-pay is paused, and again once it is back on", async () => {
+    await link();
+    await sync(now);
+    await setSetting("autoPay", { enabled: false, maxBaht: 0 });
+    expect(await publishFetched(now)).toBe(0);
+    expect((await status(round)).status).toBe("scheduled");
+    await setSetting("autoPay", { enabled: true, maxBaht: 0 });
+    expect(await publishFetched(now)).toBe(1);
+  });
+
+  test("a ceiling holds only rounds that would pay more than it", async () => {
+    await link();
+    await sync(now);
+    await setSetting("autoPay", { enabled: true, maxBaht: 1 });
+    // No bills: it pays nothing, which is not above the ceiling.
+    expect(await publishFetched(now)).toBe(1);
+    expect(await heldRounds()).toEqual(new Map());
+    await setSetting("autoPay", { enabled: true, maxBaht: 0 });
   });
 
   test("never pays rounds older than the fetch window", async () => {

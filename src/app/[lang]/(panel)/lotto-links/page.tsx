@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AutoPaySettings } from "@/components/admin/auto-pay-settings";
 import { LinkBoard } from "@/components/admin/link-board";
 import { Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { getI18n, titled } from "@/i18n/rsc";
@@ -27,5 +28,10 @@ async function Body() {
         <EmptyState title={board.configured ? t.admin.ops.results.api.notReady : t.admin.ops.lottoLinks.notConfigured} />
       </Card>
     );
-  return <LinkBoard lottos={board.lottos} links={board.links} latest={board.latest} />;
+  return (
+    <div className="flex flex-col gap-5">
+      <AutoPaySettings value={board.autoPay} />
+      <LinkBoard lottos={board.lottos} links={board.links} latest={board.latest} />
+    </div>
+  );
 }

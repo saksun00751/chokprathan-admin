@@ -326,6 +326,7 @@ export const people: typeof th = {
       "risk.manual.clear": "Removed a number cut",
       "settings.risk": "Changed rates and thresholds",
       "settings.site": "Changed site settings",
+      "settings.auto_pay": "Set automatic results from the API",
       "lotto.update": "Changed a lottery",
       "lotto.create": "Added lottery",
       "lotto.group.enable": "Switched a lottery group on",

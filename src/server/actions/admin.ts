@@ -50,7 +50,7 @@ import { previewResult, submitResult, type PayoutPreview } from "@/server/servic
 import { cancelRound, closeRoundNow, reconcileRounds, createRound } from "@/server/services/rounds";
 import { applyConfigToRound, refreshRoundConfigs } from "@/server/services/round-configs";
 import { saveActivity } from "@/server/services/activity-settings";
-import { getSettings, setSetting } from "@/server/services/settings";
+import { getSetting, getSettings, setSetting } from "@/server/services/settings";
 import { createStaff, deleteRole, deleteStaff, resetStaffPassword, resetStaffTotp, saveRole, updateStaff } from "@/server/services/employees";
 import { InsufficientFundsError, move } from "@/server/services/wallet";
 import { saveGameIcon } from "@/server/game-icons";
@@ -1410,6 +1410,23 @@ export async function saveLottoLinkAction(lottoId: number, input: unknown): Prom
     return { ok: false, error: why[r.reason] };
   }
   return done(api.saved);
+}
+
+const autoPaySchema = z.object({ enabled: z.boolean(), maxBaht: z.number().int().min(0).max(1_000_000_000) });
+
+/** Switch paying from the API on or off, and set the payout above which a person looks first. */
+export async function saveAutoPayAction(input: unknown): Promise<ActionResult> {
+  const g = await gate("lottos.manage");
+  if ("refusal" in g) return g.refusal;
+  const parsed = autoPaySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: g.e.generic.invalid };
+  const before = await getSetting("autoPay");
+  await tx(async () => {
+    await setSetting("autoPay", parsed.data);
+    await audit(g.viewer.id, "settings.auto_pay", "global", { from: before, to: parsed.data }, Date.now(), g.ip);
+  });
+  const { t } = await serverI18n();
+  return done(t.admin.ops.lottoLinks.autoPay.saved);
 }
 
 const REFETCH_GAP_MS = 15_000;

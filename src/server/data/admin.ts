@@ -38,7 +38,7 @@ import { getEmployee, loginUrl, needsTotpSetup, requireEmployee } from "@/server
 import { redirect } from "next/navigation";
 import { lottoApiConfigured } from "@/server/lotto-api";
 import { LATE_AFTER_MS, needsSql, type Needs } from "@/server/services/result-queue";
-import { apiReady, changedResulted, fetchedFor, getSyncStatus, latestFetched, listLinks, toFetched } from "@/server/services/lotto-sync";
+import { apiReady, changedResulted, heldRounds, fetchedFor, getSyncStatus, latestFetched, listLinks, toFetched } from "@/server/services/lotto-sync";
 
 /** Whether the SMS provider the member app sends one-time codes with is configured in this environment. */
 const smsConfigured = () => {
@@ -141,9 +141,9 @@ export async function getAwaitingResults() {
   ]);
   const byId = new Map(lottos.map((l) => [l.id, l]));
   const configured = lottoApiConfigured();
-  const [fetched, status, changed] = configured
-    ? await Promise.all([fetchedFor(rows.map((r) => r.id)), getSyncStatus(), changedResulted(now)])
-    : [[], null, []];
+  const [fetched, status, changed, held, auto] = configured
+    ? await Promise.all([fetchedFor(rows.map((r) => r.id)), getSyncStatus(), changedResulted(now), heldRounds(), getSetting("autoPay")])
+    : [[], null, [], new Map<number, number>(), null];
   const byRound = new Map(fetched.map((f) => [f.round_id, toFetched(f)]));
   const changedRounds = await Promise.all(
     changed.map(async (c) => {
@@ -173,6 +173,8 @@ export async function getAwaitingResults() {
       bills: row.bills,
       api: byRound.get(r.id) ?? null,
       needs: row.needs,
+      /** satang this round would pay, when the system left it for being above the ceiling */
+      held: held.get(r.id) ?? null,
     };
   };
   return {
@@ -181,6 +183,8 @@ export async function getAwaitingResults() {
     rounds: rows.flatMap((row) => view(row) ?? []),
     /** null while the result API is not configured */
     sync: configured ? { lastOk: status?.last_ok_at ?? null, lastError: status?.last_error ?? null, changed: changedRounds.flatMap((c) => c ?? []) } : null,
+    /** null while the result API is not configured */
+    autoPay: auto,
   };
 }
 
@@ -577,10 +581,11 @@ export async function getAdminLinkBoard() {
   await requireEmployee("lottos.manage");
   await io();
   if (!lottoApiConfigured()) return { configured: false as const };
-  const [ready, links, lottos, latest] = await Promise.all([apiReady(), getAdminLottoLinks(), listLottos({ includeDisabled: true }), latestFetched()]);
+  const [ready, links, lottos, latest, autoPay] = await Promise.all([apiReady(), getAdminLottoLinks(), listLottos({ includeDisabled: true }), latestFetched(), getSetting("autoPay")]);
   return {
     configured: true as const,
     ready,
+    autoPay,
     lottos,
     links: links ?? [],
     latest: latest.map((f) => ({ lottoId: f.lotto_id, dayKey: f.day_key, number: f.number, under: f.under_digits, canceled: f.canceled === 1, fetchedAt: f.fetched_at })),
