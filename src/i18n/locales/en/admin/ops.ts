@@ -179,6 +179,7 @@ export const ops: typeof th = {
     items: {
       govTwoBoxes: "The government lottery result now takes two boxes: first prize and bottom two",
       memberNoThrees: "Front-three and bottom-three bets on the government lottery are no longer taken",
+      recheckDay: "Rounds the system paid are compared with the API for 24 hours (every minute for the first 3, then every 15 minutes). A correction is flagged and sent to LINE",
       lineAlerts: "LINE alerts when the API changes a paid answer, cancels a draw, a round is above the ceiling, or fetching fails, through a LINE Official Account",
       autoPayControl: "One switch pauses automatic results for every lottery, and a payout ceiling sends large rounds to staff first. Set them in Result API links",
       historyApi: "Result history tells rounds the system paid from the API apart from its random draws",

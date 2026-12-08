@@ -191,6 +191,24 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     expect(calls).toEqual([]);
   });
 
+  test("after the first hours, rechecks a paid round only every quarter hour, and stops after a day", async () => {
+    await link();
+    await sync(now);
+    await publishFetched(now);
+    const hour = 60 * 60_000;
+    calls = [];
+    await sync(now + 4 * hour);
+    expect(calls).toHaveLength(1);
+    calls = [];
+    await sync(now + 4 * hour + 2 * 60_000);
+    expect(calls).toEqual([]);
+    await sync(now + 4 * hour + 16 * 60_000);
+    expect(calls).toHaveLength(1);
+    calls = [];
+    await sync(now + 25 * hour);
+    expect(calls).toEqual([]);
+  });
+
   test("pays a Lao lottery only when its four digits agree with the bottom two", async () => {
     const lao = await addLotto("lao", "laos4");
     await link(lao);

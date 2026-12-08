@@ -26,8 +26,14 @@ async function optional<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 
 const GAP_MS = 60_000;
 const GIVE_UP_MS = 3 * 24 * 60 * 60_000;
-/** How long a round paid from the API is still compared with what the API says, to catch a correction. */
-const RECHECK_MS = 3 * 60 * 60_000;
+/**
+ * How long a round paid from the API is still compared with what the API says, to catch a correction:
+ * every fetch for the first hours, when corrections are most likely, then now and then up to a day.
+ */
+export const RECHECK_FAST_MS = 3 * 60 * 60_000;
+export const RECHECK_MS = 24 * 60 * 60_000;
+export const RECHECK_SLOW_GAP_MS = 15 * 60_000;
+const SLOW_AT = "lotto_recheck_slow_at";
 
 /** False until the migration and grants of the result API are in place. */
 export const apiReady = () =>
@@ -65,13 +71,24 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
   if (opts.force)
     for (const s of await q<{ api_date: string }>("SELECT DISTINCT api_date FROM lotto_api_results WHERE fetched_at > ?", now - GIVE_UP_MS)) dates.add(s.api_date);
   // Rounds the system paid itself leave the waiting list at once: keep asking for a while so a corrected answer is flagged.
-  else
-    for (const s of await optional(() => q<{ api_date: string }>(
-      `SELECT DISTINCT f.api_date FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
-       WHERE r.status = 'resulted' AND r.resulted_by IS NULL AND r.resulted_at > ? AND f.changed_at IS NULL`,
+  let slow = false;
+  if (!opts.force) {
+    const slowAt = Number((await q1<{ value: string }>("SELECT `value` FROM system_status WHERE name = ?", SLOW_AT))?.value ?? 0);
+    const slowDue = now - slowAt >= RECHECK_SLOW_GAP_MS;
+    const paid = await optional(() => q<{ api_date: string; fast: number }>(
+      `SELECT f.api_date, MAX(r.resulted_at > ?) AS fast FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
+       WHERE r.status = 'resulted' AND r.resulted_by IS NULL AND r.resulted_at > ? AND f.changed_at IS NULL
+       GROUP BY f.api_date`,
+      now - RECHECK_FAST_MS,
       now - RECHECK_MS,
-    ), []))
-      dates.add(s.api_date);
+    ), []);
+    for (const s of paid)
+      if (Number(s.fast) === 1) dates.add(s.api_date);
+      else if (slowDue) {
+        dates.add(s.api_date);
+        slow = true;
+      }
+  }
   if (dates.size === 0) return none;
   const last = (await getSyncStatus())?.last_try_at ?? 0;
   if (!opts.force && now - last < GAP_MS) return { ...none, waiting: rows.length };
@@ -116,6 +133,14 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
     error ? null : now,
     error,
   );
+  // Written once the older days were really asked for, not when the gap above turned the run away.
+  if (slow)
+    await run(
+      "INSERT INTO system_status (name, `value`, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), updated_at = VALUES(updated_at)",
+      SLOW_AT,
+      String(now),
+      now,
+    );
   return { waiting: rows.length, calls, stored };
 }
 
