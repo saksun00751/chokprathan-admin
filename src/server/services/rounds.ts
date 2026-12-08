@@ -406,12 +406,7 @@ export function randomResult(format: ResultFormat, rng: () => number = cryptoRng
     case "laos4":
       return { top4: randomDigits(4, rng) };
     case "thai_gov":
-      return {
-        first6: randomDigits(6, rng),
-        front3: [randomDigits(3, rng), randomDigits(3, rng)],
-        back3: [randomDigits(3, rng), randomDigits(3, rng)],
-        bottom2: randomDigits(2, rng),
-      };
+      return { first6: randomDigits(6, rng), bottom2: randomDigits(2, rng) };
   }
 }
 

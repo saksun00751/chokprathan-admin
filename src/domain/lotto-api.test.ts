@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { bkkMs } from "@/core/rules/time";
-import { apiBoxes, autoInput, changedRows, clockGap, latestOf, refetchOutcome, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
+import { apiBoxes, autoInput, laosBoxes, changedRows, clockGap, latestOf, refetchOutcome, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
 
 const entry = (en: string, result: unknown) => ({ en, th: "ก", time: "17:30", result });
 
@@ -48,7 +48,8 @@ describe("the result API", () => {
   test("links only lotteries it can fill that draw once a day", () => {
     expect(mayLink("standard", "weekly")).toBe(true);
     expect(mayLink("standard", "interval")).toBe(false);
-    expect(mayLink("laos4", "weekly")).toBe(false);
+    expect(mayLink("laos4", "weekly")).toBe(true);
+    expect(mayLink("laos4", "interval")).toBe(false);
     expect(mayLink("thai_gov", "monthly")).toBe(true);
     expect(mayLink("thai_gov", "interval")).toBe(false);
   });
@@ -119,6 +120,8 @@ describe("the boxes the API can fill", () => {
   test("stay as before for the other formats", () => {
     expect(apiBoxes("standard", "89025", "58")).toEqual({ top3: "025", bottom2: "58" });
     expect(apiBoxes("laos4", "63882", "63")).toBeNull();
+    expect(apiBoxes("laos4", "35169", "51")).toEqual({ top4: "5169" });
+    expect(apiBoxes("laos4", "775683", "56")).toEqual({ top4: "5683" });
   });
 });
 
@@ -127,12 +130,28 @@ describe("what the system pays on its own", () => {
   test("a standard lottery takes the last three and the bottom two", () => {
     expect(autoInput("standard", drawn)).toEqual({ top3: "025", bottom2: "58" });
   });
-  test("the government lottery waits for staff to type its threes", () => {
-    expect(autoInput("thai_gov", { number: "123456", under: "58", canceled: false })).toBeNull();
+  test("the government lottery takes its first prize and bottom two", () => {
+    expect(autoInput("thai_gov", { number: "123456", under: "58", canceled: false })).toEqual({ first6: "123456", bottom2: "58" });
+    expect(autoInput("thai_gov", drawn)).toBeNull();
   });
   test("a cancelled draw or a broken answer is left for staff", () => {
     expect(autoInput("standard", { number: null, under: null, canceled: true })).toBeNull();
     expect(autoInput("standard", { ...drawn, under: "5" })).toBeNull();
     expect(autoInput("laos4", drawn)).toBeNull();
+    expect(autoInput("laos4", { number: "09125", under: "91", canceled: false })).toEqual({ top4: "9125" });
+  });
+});
+
+describe("the four digits of a Lao lottery", () => {
+  test("are the last four when they agree with the bottom two", () => {
+    expect(laosBoxes("35169", "51")).toEqual({ top4: "5169" });
+    expect(laosBoxes("09125", "91")).toEqual({ top4: "9125" });
+  });
+  test("are left to staff when the entry cuts its bottom two elsewhere", () => {
+    expect(laosBoxes("05837", "05")).toBeNull();
+    expect(laosBoxes("041328", "04")).toBeNull();
+  });
+  test("are never read from a broken answer", () => {
+    for (const [n, u] of [["123", "12"], ["N/A", "N/A"], ["35169", "5"], ["12345678", "56"]]) expect(laosBoxes(n, u)).toBeNull();
   });
 });

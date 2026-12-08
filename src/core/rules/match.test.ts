@@ -13,26 +13,20 @@ describe("deriveResult", () => {
     expect(deriveResult("standard", { top3: "12", bottom2: "45" }).ok).toBe(false);
     expect(deriveResult("standard", { top3: "123", bottom2: "4x" }).ok).toBe(false);
   });
-  test("Thai government derives top3 from the first prize", () => {
-    const r = deriveResult("thai_gov", {
-      first6: "123456",
-      front3: ["111", "222"],
-      back3: ["333", "444"],
-      bottom2: "78",
-    });
-    expect(r).toEqual({
+  test("Thai government takes the first prize and bottom two only", () => {
+    expect(deriveResult("thai_gov", { first6: "123456", bottom2: "78" })).toEqual({
       ok: true,
-      result: {
-        first6: "123456",
-        top3: "456",
-        front3: ["111", "222"],
-        back3: ["333", "444"],
-        bottom2: "78",
-      },
+      result: { first6: "123456", top3: "456", bottom2: "78" },
+    });
+    // Threes sent by an old form are ignored, not stored.
+    expect(deriveResult("thai_gov", { first6: "123456", front3: ["111", "222"], bottom2: "78" })).toEqual({
+      ok: true,
+      result: { first6: "123456", top3: "456", bottom2: "78" },
     });
   });
-  test("Thai government requires both front-three draws", () => {
-    expect(deriveResult("thai_gov", { first6: "123456", back3: ["333", "444"], bottom2: "78" }).ok).toBe(false);
+  test("Thai government still needs both its numbers", () => {
+    expect(deriveResult("thai_gov", { first6: "123456" }).ok).toBe(false);
+    expect(deriveResult("thai_gov", { bottom2: "78" }).ok).toBe(false);
   });
   test("Laos four-digit derives top3 from the last three and bottom2 from the first two", () => {
     expect(deriveResult("laos4", { top4: "4925" })).toEqual({
@@ -88,12 +82,11 @@ describe("deriveResult with input that is not what a form sends", () => {
     expect(bad("laos4", { top4: 1234 }).ok).toBe(false);
   });
 
-  test("refuses lists that are not lists of text, without throwing", () => {
-    const gov = { first6: "123456", front3: ["111", "222"], back3: ["333", "444"], bottom2: "55" };
+  test("refuses a government result whose numbers are not text, without throwing", () => {
+    const gov = { first6: "123456", bottom2: "55" };
     expect(bad("thai_gov", gov).ok).toBe(true);
-    expect(bad("thai_gov", { ...gov, front3: "ab" }).ok).toBe(false);
-    expect(bad("thai_gov", { ...gov, back3: [333, 444] }).ok).toBe(false);
     expect(bad("thai_gov", { ...gov, first6: 123456 }).ok).toBe(false);
+    expect(bad("thai_gov", { ...gov, bottom2: ["55"] }).ok).toBe(false);
   });
 
   test("refuses no input at all", () => {

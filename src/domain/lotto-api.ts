@@ -34,21 +34,30 @@ export function standardBoxes(number: string, under: string) {
 }
 
 /**
- * The result boxes an answer fills, by format. The government lottery gets its first prize and bottom
- * two only: the API has neither the front nor the back threes, so staff type those.
+ * The four digits of a Lao lottery: the last four of the number, but only when they agree with the
+ * bottom two the API gives. Lao entries do not all cut their bottom two from the same place, so an
+ * entry that disagrees fills nothing and staff type its result; a guess is never paid.
  */
+export function laosBoxes(number: string, under: string) {
+  if (!/^\d{4,7}$/.test(number) || !/^\d{2}$/.test(under)) return null;
+  const top4 = number.slice(-4);
+  return top4.slice(0, 2) === under ? { top4 } : null;
+}
+
+/** The result boxes an answer fills, by format: all of them, or none. */
 export function apiBoxes(format: ResultFormat, number: string, under: string) {
   if (format === "standard") return standardBoxes(number, under);
+  if (format === "laos4") return laosBoxes(number, under);
   return format === "thai_gov" && /^\d{6}$/.test(number) && /^\d{2}$/.test(under) ? { first6: number, bottom2: under } : null;
 }
 
 /**
- * What the system may pay on its own from one fetched answer: standard lotteries only. The government
- * lottery still needs its threes typed, and a cancelled draw (a full refund) is left for staff.
+ * What the system may pay on its own from one fetched answer: every box the format has. A cancelled
+ * draw (a full refund) is left for staff.
  */
-export function autoInput(format: ResultFormat, f: { number: string | null; under: string | null; canceled: boolean }): { top3: string; bottom2: string } | null {
-  if (format !== "standard" || f.canceled || !f.number || !f.under) return null;
-  return standardBoxes(f.number, f.under);
+export function autoInput(format: ResultFormat, f: { number: string | null; under: string | null; canceled: boolean }) {
+  if (f.canceled || !f.number || !f.under) return null;
+  return apiBoxes(format, f.number, f.under);
 }
 
 export const wantedDate = (drawAt: number, dayOffset: number) => addDays(dayKey(drawAt), dayOffset);
@@ -65,7 +74,7 @@ export function clockGap(a: string, b: string): number | null {
   return Math.min(d, 1440 - d);
 }
 
-export const mayLink = (format: ResultFormat, kind: Schedule["kind"]) => (format === "standard" || format === "thai_gov") && kind !== "interval";
+export const mayLink = (_format: ResultFormat, kind: Schedule["kind"]) => kind !== "interval";
 
 export interface Waiting { round_id: number; draw_at: number; slug: string; day_offset: number }
 export interface Kept { round_id: number; slug: string; number: string | null; under_digits: string | null; canceled: number }

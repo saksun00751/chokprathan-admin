@@ -20,6 +20,7 @@ import {
   LayoutDashboard,
   Newspaper,
   Package,
+  PlugZap,
   Palette,
   ReceiptText,
   ScrollText,
@@ -43,6 +44,7 @@ type ItemKey =
   | "line"
   | "chats"
   | "lottos"
+  | "lottoLinks"
   | "packages"
   | "games"
   | "members"
@@ -97,6 +99,7 @@ export const NAV_GROUPS: { key: "overview" | "finance" | "lotto" | "lottoSetting
     items: [
       { href: "/risk", key: "risk", icon: Gauge, need: "risk.manage" },
       { href: "/lottos", key: "lottos", icon: Ticket, need: "lottos.manage" },
+      { href: "/lotto-links", key: "lottoLinks", icon: PlugZap, need: "lottos.manage" },
       { href: "/packages", key: "packages", icon: Package, need: "lottos.manage" },
     ],
   },

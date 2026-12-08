@@ -21,6 +21,7 @@ export const shell = {
     bills: "รายการแทง",
     risk: "อัตราจ่ายและเกณฑ์อั้น",
     lottos: "ประเภทหวย",
+    lottoLinks: "จับคู่ API ผล",
     packages: "แพ็กเกจราคา",
     games: "เกม สล็อต คาสิโน",
     members: "สมาชิก",

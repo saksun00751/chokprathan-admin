@@ -2,8 +2,8 @@ import type { ResultFormat } from "@/core/rules/types";
 import { apiBoxes } from "./lotto-api";
 
 /** What a result form holds while staff type: one string per box. */
-export type ResultValues = { top3: string; bottom2: string; top4: string; first6: string; f1: string; f2: string; b1: string; b2: string };
-export const EMPTY_RESULT: ResultValues = { top3: "", bottom2: "", top4: "", first6: "", f1: "", f2: "", b1: "", b2: "" };
+export type ResultValues = { top3: string; bottom2: string; top4: string; first6: string };
+export const EMPTY_RESULT: ResultValues = { top3: "", bottom2: "", top4: "", first6: "" };
 
 /** What the result API said about one round. */
 export interface Fetched {

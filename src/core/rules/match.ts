@@ -36,13 +36,6 @@ const TH: ResultMessages = {
 const digits = (n: number) => ({ test: (v: unknown): v is string => typeof v === "string" && new RegExp(`^[0-9]{${n}}$`).test(v) });
 const fail = (error: string): DeriveResult => ({ ok: false, error });
 
-function pair(list: string[] | undefined, label: string, m: ResultMessages): [string, string] | string {
-  if (!Array.isArray(list) || list.length !== 2 || !list.every((x) => digits(3).test(x))) {
-    return m.pair.replace("{label}", label);
-  }
-  return [list[0], list[1]];
-}
-
 /** Validate what the admin typed and derive every field the matcher needs. */
 export function deriveResult(format: ResultFormat, typed: ResultInput, m: ResultMessages = TH): DeriveResult {
   const input: ResultInput = typed && typeof typed === "object" ? typed : {};
@@ -53,17 +46,11 @@ export function deriveResult(format: ResultFormat, typed: ResultInput, m: Result
       return { ok: true, result: { top3: input.top3!, bottom2: input.bottom2! } };
     }
     case "thai_gov": {
+      // The front and back threes are no longer bet on, so they are not asked for.
       if (!digits(6).test(input.first6 ?? "")) return fail(m.first6);
-      const front3 = pair(input.front3, m.front3, m);
-      if (typeof front3 === "string") return fail(front3);
-      const back3 = pair(input.back3, m.back3, m);
-      if (typeof back3 === "string") return fail(back3);
       if (!digits(2).test(input.bottom2 ?? "")) return fail(m.bottom2);
       const first6 = input.first6!;
-      return {
-        ok: true,
-        result: { first6, top3: first6.slice(3), front3, back3, bottom2: input.bottom2! },
-      };
+      return { ok: true, result: { first6, top3: first6.slice(3), bottom2: input.bottom2! } };
     }
     case "laos4": {
       if (!digits(4).test(input.top4 ?? "")) return fail(m.top4);

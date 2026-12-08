@@ -121,7 +121,11 @@ export function LottoLink({ lotto, links }: { lotto: Lotto; links: LottoLinkInfo
                 ) : (
                   <>
                     <p>{fmt(a.sample, { date: loaded.date, number: entry.result.number, under: entry.result.under })}</p>
-                    {boxes && <p className="font-semibold">{fmt("first6" in boxes ? a.fillsGov : a.fills, boxes)}</p>}
+                    {boxes ? (
+                      <p className="font-semibold">{"top4" in boxes ? fmt(a.fillsLaos, boxes) : "first6" in boxes ? fmt(a.fillsGov, boxes) : fmt(a.fills, boxes)}</p>
+                    ) : (
+                      lotto.format === "laos4" && <p className="font-semibold text-danger">{a.laosMismatch}</p>
+                    )}
                   </>
                 )
               ) : (

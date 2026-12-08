@@ -37,7 +37,8 @@ import { bankMoves, listBankAccounts, payoutAccounts } from "@/server/services/b
 import { getEmployee, loginUrl, needsTotpSetup, requireEmployee } from "@/server/session";
 import { redirect } from "next/navigation";
 import { lottoApiConfigured } from "@/server/lotto-api";
-import { changedResulted, fetchedFor, getSyncStatus, listLinks, toFetched } from "@/server/services/lotto-sync";
+import { LATE_AFTER_MS, needsSql, type Needs } from "@/server/services/result-queue";
+import { apiReady, changedResulted, fetchedFor, getSyncStatus, latestFetched, listLinks, toFetched } from "@/server/services/lotto-sync";
 
 /** Whether the SMS provider the member app sends one-time codes with is configured in this environment. */
 const smsConfigured = () => {
@@ -114,10 +115,6 @@ export async function getAdminRounds({ day: dayParam, lottoId, phase }: { day?: 
   return { serverNow: now, day, rounds: list, lottos: lottos.map((l) => ({ id: l.id, name: lottoShort(l, lang, t) })), creatable };
 }
 
-/** Rounds past their close time that still wait for a result typed in by staff. */
-/** A draw this long after its draw time with no confirmed result is marked late. */
-const LATE_AFTER_MS = 30 * 60_000;
-
 /** The page filters by group and name itself, so it takes everything that is waiting, up to this many. */
 const AWAITING_MAX = 1000;
 
@@ -127,13 +124,15 @@ export async function getAwaitingResults() {
   await requireEmployee("rounds.result");
   await io();
   const now = Date.now();
+  const needs = await needsSql(now);
   const [rows, lottos, groups] = await Promise.all([
-    q<RoundRow & { bills: number }>(
+    q<RoundRow & { bills: number; needs: Needs }>(
       // 'pending_confirm' is only left by the old two-person check; it is typed again like any other.
-      `SELECT r.*, (SELECT COUNT(*) FROM bills b WHERE b.round_id = r.id AND b.status = 'pending') AS bills
+      `SELECT r.*, (SELECT COUNT(*) FROM bills b WHERE b.round_id = r.id AND b.status = 'pending') AS bills, ${needs.sql} AS needs
        FROM rounds r JOIN lottos l ON l.id = r.lotto_id
        WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND NOT ${SELF_DRAWN_SQL}
        ORDER BY r.closes_at LIMIT ?`,
+      ...needs.params,
       now,
       AWAITING_MAX,
     ),
@@ -153,7 +152,7 @@ export async function getAwaitingResults() {
       return round && lotto ? { roundId: round.id, name: `${lottoShort(lotto, lang, t)} ${roundName(round, lang, t)}` } : null;
     }),
   );
-  const view = (row: RoundRow & { bills: number }) => {
+  const view = (row: RoundRow & { bills: number; needs: Needs }) => {
     const r = toRound(row);
     const lotto = byId.get(r.lottoId);
     if (!lotto) return null;
@@ -173,6 +172,7 @@ export async function getAwaitingResults() {
       late: now > r.drawAt + LATE_AFTER_MS,
       bills: row.bills,
       api: byRound.get(r.id) ?? null,
+      needs: row.needs,
     };
   };
   return {
@@ -570,6 +570,21 @@ export async function getAdminLottoLinks() {
   const [links, lottos] = await Promise.all([listLinks(), listLottos({ includeDisabled: true })]);
   const names = new Map(lottos.map((l) => [l.id, lottoShort(l, lang, t)]));
   return links.map((l) => ({ lottoId: l.lotto_id, name: names.get(l.lotto_id) ?? "", slug: l.slug, dayOffset: l.day_offset, enabled: l.enabled === 1 }));
+}
+
+/** The result-API page: every lottery with its link and the newest answer kept for it. Calls no API. */
+export async function getAdminLinkBoard() {
+  await requireEmployee("lottos.manage");
+  await io();
+  if (!lottoApiConfigured()) return { configured: false as const };
+  const [ready, links, lottos, latest] = await Promise.all([apiReady(), getAdminLottoLinks(), listLottos({ includeDisabled: true }), latestFetched()]);
+  return {
+    configured: true as const,
+    ready,
+    lottos,
+    links: links ?? [],
+    latest: latest.map((f) => ({ lottoId: f.lotto_id, dayKey: f.day_key, number: f.number, under: f.under_digits, canceled: f.canceled === 1, fetchedAt: f.fetched_at })),
+  };
 }
 
 export async function getAdminPackages() {

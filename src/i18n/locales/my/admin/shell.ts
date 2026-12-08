@@ -22,6 +22,7 @@ export const shell: typeof th = {
     bills: "ထိုးကြေးစာရင်း",
     risk: "နှုန်းနှင့် ကန့်သတ်အဆင့်",
     lottos: "ထီအမျိုးအစား",
+    lottoLinks: "ရလဒ် API ချိတ်ဆက်မှု",
     packages: "ဈေးနှုန်း ပက်ကေ့ဂျ်",
     games: "စလော့နှင့် ကာစီနို",
     members: "အဖွဲ့ဝင်များ",

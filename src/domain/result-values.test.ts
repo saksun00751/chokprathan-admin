@@ -41,13 +41,13 @@ describe("the government lottery form", () => {
   const gov: Fetched = { ...fetched, number: "272375", under: "83" };
   const part = boxesOf("thai_gov", gov);
 
-  test("is filled in part", () => {
+  test("is filled in full", () => {
     expect(part).toEqual({ first6: "272375", bottom2: "83" });
     expect(shownValues(undefined, part, false)).toEqual({ values: { ...EMPTY_RESULT, first6: "272375", bottom2: "83" }, source: "api", send: false });
   });
 
-  test("still needs the tick after staff type the threes the API does not have", () => {
-    const typed = { ...EMPTY_RESULT, first6: "272375", bottom2: "83", f1: "123", f2: "456", b1: "789", b2: "012" };
+  test("still needs the tick before it is sent", () => {
+    const typed = { ...EMPTY_RESULT, first6: "272375", bottom2: "83" };
     expect(shownValues(typed, part, false)).toEqual({ values: typed, source: "api", send: false });
     expect(shownValues(typed, part, true)).toEqual({ values: typed, source: "api", send: true });
   });

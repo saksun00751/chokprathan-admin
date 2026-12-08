@@ -10,7 +10,7 @@ const digitInput =
 const BOXES: Record<ResultFormat, [keyof ResultValues, number][]> = {
   standard: [["top3", 3], ["bottom2", 2]],
   laos4: [["top4", 4]],
-  thai_gov: [["first6", 6], ["f1", 3], ["f2", 3], ["b1", 3], ["b2", 3], ["bottom2", 2]],
+  thai_gov: [["first6", 6], ["bottom2", 2]],
 };
 
 /** The input boxes of one result format, for typing a result a second time or a corrected one. */
@@ -32,10 +32,6 @@ export function ResultBoxes({
     bottom2: rf.bottom2,
     top4: rf.top4,
     first6: rf.first6,
-    f1: rf.front1,
-    f2: rf.front2,
-    b1: rf.back1,
-    b2: rf.back2,
   };
   return (
     <div className="grid grid-cols-2 gap-2">

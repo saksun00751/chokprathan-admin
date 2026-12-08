@@ -131,7 +131,14 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
   });
 
   test("links only lotteries it can fill, with a usable code", async () => {
-    expect(await link(await addLotto("lao", "laos4"))).toEqual({ ok: false, reason: "notEligible" });
+    const many = (
+      await run(
+        `INSERT INTO lottos (slug, name, short_name, grp, format, schedule, rates, limits, risk)
+         VALUES ('many', 'many', 'many', 'foreign', 'standard', '{"kind":"interval","firstClose":"06:00","everyMin":15,"count":10}', '{}', '{}', '{}')`,
+      )
+    ).lastId;
+    invalidate("lottos");
+    expect(await link(many)).toEqual({ ok: false, reason: "notEligible" });
     expect(await saveLink(lotto, { slug: "a b", dayOffset: 0, enabled: true }, STAFF, now)).toEqual({ ok: false, reason: "badSlug" });
     expect(await saveLink(999_999, { slug: "a", dayOffset: 0, enabled: true }, STAFF, now)).toEqual({ ok: false, reason: "notFound" });
   });
@@ -149,19 +156,19 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     expect(await publishFetched(now)).toBe(0);
   });
 
-  test("leaves the government lottery, a changed answer and a switched-off link for staff", async () => {
+  test("pays the government lottery from its first prize and bottom two", async () => {
     const gov = await addLotto("gov", "thai_gov");
     await link(gov);
     lotto = gov;
     const draw = await addRound("2026-12-04", now - 60_000);
     answer = { number: "272375", under: "83" };
     await sync(now);
-    expect(await publishFetched(now)).toBe(0);
-    expect((await status(draw)).status).toBe("scheduled");
+    expect(await publishFetched(now)).toBe(1);
+    expect(JSON.parse((await status(draw)).result!)).toEqual({ first6: "272375", top3: "375", bottom2: "83" });
+  });
 
-    lotto = (await q1<{ id: number }>("SELECT id FROM lottos WHERE slug = 't'"))!.id;
-    await link(lotto);
-    answer = { number: "89025", under: "58" };
+  test("leaves a changed answer and a switched-off link for staff", async () => {
+    await link();
     await sync(now);
     await run("UPDATE lotto_api_results SET changed_at = ? WHERE round_id = ?", now, round);
     expect(await publishFetched(now)).toBe(0);
@@ -181,6 +188,20 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     calls = [];
     await sync(now + 4 * 60 * 60_000);
     expect(calls).toEqual([]);
+  });
+
+  test("pays a Lao lottery only when its four digits agree with the bottom two", async () => {
+    const lao = await addLotto("lao", "laos4");
+    await link(lao);
+    lotto = lao;
+    const draw = await addRound("2026-12-04", now - 60_000);
+    answer = { number: "05837", under: "05" };
+    await sync(now);
+    expect(await publishFetched(now)).toBe(0);
+    expect((await status(draw)).status).toBe("scheduled");
+    await run("UPDATE lotto_api_results SET number = '35169', under_digits = '51' WHERE round_id = ?", draw);
+    expect(await publishFetched(now)).toBe(1);
+    expect(JSON.parse((await status(draw)).result!)).toEqual({ top4: "5169", top3: "169", bottom2: "51" });
   });
 
   test("never pays rounds older than the fetch window", async () => {

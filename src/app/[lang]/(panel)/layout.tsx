@@ -4,6 +4,7 @@ import { ExternalLink, Megaphone } from "lucide-react";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import { SELF_DRAWN_SQL } from "@/domain/auto-result";
+import { needsSql } from "@/server/services/result-queue";
 import { BrandMark } from "@/components/brand/logo";
 import { ActiveMobileNav, MobileNav } from "@/components/admin/mobile-nav";
 import { ActiveAdminNav, AdminNav, type NavState } from "@/components/admin/nav";
@@ -52,9 +53,11 @@ async function navState(): Promise<NavState | null> {
     .map((i) => i.href);
   const wantFinance = can(viewer, "finance.view");
   const wantResults = can(viewer, "rounds.result");
-  // The results badge: closed rounds waiting for a result. 'pending_confirm' is left by the old two-person check.
-  const toType = wantResults
-    ? `(SELECT COUNT(*) FROM rounds r JOIN lottos l ON l.id = r.lotto_id WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND NOT ${SELF_DRAWN_SQL})`
+  // The results badge: closed rounds a person must act on, by the same rule as the page (the API's own
+  // rounds are left out while it may still answer). 'pending_confirm' is left by the old two-person check.
+  const needs = wantResults ? await needsSql(Date.now()) : null;
+  const toType = needs
+    ? `(SELECT COUNT(*) FROM rounds r JOIN lottos l ON l.id = r.lotto_id WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND NOT ${SELF_DRAWN_SQL} AND ${needs.sql} <> 'waiting')`
     : "0";
   const counts =
     wantFinance || wantResults
@@ -62,7 +65,7 @@ async function navState(): Promise<NavState | null> {
           `SELECT
              ${wantFinance ? "(SELECT COUNT(*) FROM deposits WHERE status = 'pending') + (SELECT COUNT(*) FROM withdrawals WHERE status = 'pending')" : "0"} AS f,
              ${toType} AS r`,
-          ...(wantResults ? [Date.now()] : []),
+          ...(needs ? [Date.now(), ...needs.params] : []),
         )
       : undefined;
   return { allowed, badges: { finance: counts?.f ?? 0, results: counts?.r ?? 0 } };

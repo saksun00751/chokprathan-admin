@@ -49,6 +49,10 @@ function closedFor(status: RoundRow["status"], closesAt: number, e: Errors, now:
   return null;
 }
 
+/** Bets on the front or back three still waiting on this round, from before those bets were dropped. */
+const THREES_PENDING_SQL = "SELECT 1 FROM bill_items i WHERE i.round_id = ? AND i.status = 'pending' AND i.bet_type IN ('front3','bottom3') LIMIT 1";
+const threesPending = async (roundId: number) => !!(await q1(THREES_PENDING_SQL, roundId));
+
 /** The round with its lottery, and the typed input turned into a result. */
 async function prepare(roundId: number, input: ResultInput) {
   const { t } = await serverI18n();
@@ -104,6 +108,8 @@ async function recordResult(roundId: number, input: ResultInput, actorId: number
     if (!locked) return refused(p.e.rounds.notFound);
     const closed = closedFor(locked.status, locked.closes_at, p.e, now);
     if (closed) return closed;
+    // Results no longer carry the front and back threes: such a bet would be settled as lost unseen.
+    if (p.result.first6 && !p.result.front3 && (await threesPending(roundId))) return refused(p.e.rounds.threesPending);
     // A result left waiting by the old two-person check is replaced by this one.
     await run("UPDATE round_results SET status = 'superseded' WHERE round_id = ? AND status = 'pending'", roundId);
     await run(

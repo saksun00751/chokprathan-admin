@@ -1,7 +1,9 @@
 import { CheckCircle2 } from "lucide-react";
 import { Suspense } from "react";
 import { ApiSyncBar } from "@/components/admin/api-sync-bar";
+import { ApiWaiting } from "@/components/admin/api-waiting";
 import { BulkResults } from "@/components/admin/bulk-results";
+import { LATE_AFTER_MS } from "@/server/services/result-queue";
 import { Card, EmptyState, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { fmt } from "@/i18n/format";
 import { getI18n, titled } from "@/i18n/rsc";
@@ -23,21 +25,25 @@ export default async function ResultsPage() {
 
 async function Body() {
   const [{ rounds, groups, sync }, { t }] = await Promise.all([getAwaitingResults(), getI18n()]);
-  if (rounds.length === 0) {
-    return (
-      <>
-        {sync && <ApiSyncBar sync={sync} />}
+  // Rounds the API may still answer are only listed, folded: the work is the rest.
+  const work = rounds.flatMap((r) => (r.needs === "waiting" ? [] : [{ ...r, needs: r.needs }]));
+  const waiting = rounds.flatMap((r) =>
+    r.needs === "waiting" ? [{ id: r.id, shortName: r.shortName, label: r.label, flag: r.flag, drawAt: r.drawAt, lateAt: r.drawAt + LATE_AFTER_MS, bills: r.bills, fetched: r.api !== null }] : [],
+  );
+  return (
+    <section aria-labelledby="to-enter" className="flex flex-col gap-4">
+      {sync && <ApiSyncBar sync={sync} />}
+      {work.length === 0 ? (
         <Card>
           <EmptyState icon={<CheckCircle2 className="size-6" aria-hidden="true" />} title={t.admin.ops.results.emptyTitle} description={t.admin.ops.results.emptyBody} />
         </Card>
-      </>
-    );
-  }
-  return (
-    <section aria-labelledby="to-enter">
-      <SectionTitle id="to-enter">{fmt(t.admin.ops.confirmResult.enterHeading, { n: rounds.length })}</SectionTitle>
-      {sync && <ApiSyncBar sync={sync} />}
-      <BulkResults rows={rounds} groups={groups} />
+      ) : (
+        <div>
+          <SectionTitle id="to-enter">{fmt(t.admin.ops.confirmResult.enterHeading, { n: work.length })}</SectionTitle>
+          <BulkResults rows={work} groups={groups} />
+        </div>
+      )}
+      <ApiWaiting rows={waiting} />
     </section>
   );
 }

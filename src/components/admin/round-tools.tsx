@@ -77,12 +77,6 @@ export function ResultForm({ roundId, format, round, api }: { roundId: number; f
       {format === "thai_gov" ? (
         <>
           {field("first6", rf.first6, 6)}
-          <div className="grid grid-cols-2 gap-2">
-            {field("f1", rf.front1, 3)}
-            {field("f2", rf.front2, 3)}
-            {field("b1", rf.back1, 3)}
-            {field("b2", rf.back2, 3)}
-          </div>
           {field("bottom2", rf.bottom2, 2)}
         </>
       ) : format === "laos4" ? (
@@ -93,7 +87,7 @@ export function ResultForm({ roundId, format, round, api }: { roundId: number; f
           {field("bottom2", rf.bottom2, 2)}
         </div>
       )}
-      {api && <ApiResultNote rest={format === "thai_gov"} api={api} source={source} tick={tick} onTick={setTick} label={round} />}
+      {api && <ApiResultNote api={api} source={source} tick={tick} onTick={setTick} label={round} />}
       <Button type="submit" loading={pending} disabled={!ready}>
         {c.submit}
       </Button>

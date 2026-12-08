@@ -25,7 +25,7 @@ export type WhatsNewKey =
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
   | "memberHomeTidy" | "memberCheckinCards"
-  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay";
+  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -45,7 +45,14 @@ export interface Release {
 export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-08",
-    items: [{ key: "apiAutoPay", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } }],
+    items: [
+      { key: "resultsQueue", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } },
+      { key: "laosApi", area: "admin", kind: "added", link: { href: "/lotto-links", need: "lottos.manage" } },
+      { key: "lottoLinksPage", area: "admin", kind: "added", link: { href: "/lotto-links", need: "lottos.manage" } },
+      { key: "apiAutoPay", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } },
+      { key: "govTwoBoxes", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } },
+      { key: "memberNoThrees", area: "member", kind: "removed" },
+    ],
   },
   {
     day: "2026-12-05",

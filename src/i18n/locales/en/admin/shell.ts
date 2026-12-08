@@ -22,6 +22,7 @@ export const shell: typeof th = {
     bills: "Bets",
     risk: "Rates & cut thresholds",
     lottos: "Lotteries",
+    lottoLinks: "Result API links",
     packages: "Price packages",
     games: "Slots & casino",
     members: "Members",

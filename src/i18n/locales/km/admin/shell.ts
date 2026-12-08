@@ -22,6 +22,7 @@ export const shell: typeof th = {
     bills: "បញ្ជីភ្នាល់",
     risk: "អត្រាសង និងកម្រិតកំណត់",
     lottos: "ប្រភេទឆ្នោត",
+    lottoLinks: "ភ្ជាប់ API លទ្ធផល",
     packages: "កញ្ចប់តម្លៃ",
     games: "ស្លុត និងកាស៊ីណូ",
     members: "សមាជិក",

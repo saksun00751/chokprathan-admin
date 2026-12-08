@@ -181,6 +181,7 @@ export const errors: typeof th = {
     notClosed: "The draw hasn't closed yet, so it can't be resulted",
     done: "This draw is already resulted or cancelled",
     notSelfDrawn: "This lottery cannot draw itself",
+    threesPending: "This round has pending front-three or bottom-three bets, which the result no longer decides. Cancel the round to refund them, or contact the system administrator",
     closeNotOpen: "Only a draw that is open can be closed",
     notCorrectable: "Only a draw that has a result and is fully paid can be corrected",
     tooOld: "This draw was paid before correction records existed and cannot be corrected",

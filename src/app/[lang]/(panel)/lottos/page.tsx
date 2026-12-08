@@ -4,7 +4,7 @@ import { LottoList } from "@/components/admin/lotto-editor";
 import { LottoGroups } from "@/components/admin/lotto-groups";
 import { PageHeader, Skeleton } from "@/components/ui/primitives";
 import { getI18n, titled } from "@/i18n/rsc";
-import { getAdminLottoGroups, getAdminLottoLinks, getAdminLottos, getRiskSettings } from "@/server/data/admin";
+import { getAdminLottoGroups, getAdminLottos, getRiskSettings } from "@/server/data/admin";
 
 export const generateMetadata = () => titled((t) => t.admin.ops.lottos.title);
 
@@ -39,6 +39,6 @@ async function LottosActions() {
 }
 
 async function LottosBody() {
-  const [lottos, groups, { rates, risk }, links] = await Promise.all([getAdminLottos(), getAdminLottoGroups(), getRiskSettings(), getAdminLottoLinks()]);
-  return <LottoList lottos={lottos} groups={groups} rates={rates} risk={risk} links={links} />;
+  const [lottos, groups, { rates, risk }] = await Promise.all([getAdminLottos(), getAdminLottoGroups(), getRiskSettings()]);
+  return <LottoList lottos={lottos} groups={groups} rates={rates} risk={risk} />;
 }

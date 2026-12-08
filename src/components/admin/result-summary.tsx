@@ -5,16 +5,16 @@ import { EMPTY_RESULT, type ResultValues } from "@/domain/result-values";
 
 export { EMPTY_RESULT, type ResultValues };
 
-type Labels = { first6: string; front1: string; front2: string; back1: string; back2: string; bottom2: string; top3: string; top4: string };
+type Labels = { first6: string; bottom2: string; top3: string; top4: string };
 
 export function resultComplete(format: ResultFormat, v: ResultValues) {
   if (format === "laos4") return /^\d{4}$/.test(v.top4);
-  if (format === "thai_gov") return /^\d{6}$/.test(v.first6) && [v.f1, v.f2, v.b1, v.b2].every((x) => /^\d{3}$/.test(x)) && /^\d{2}$/.test(v.bottom2);
+  if (format === "thai_gov") return /^\d{6}$/.test(v.first6) && /^\d{2}$/.test(v.bottom2);
   return /^\d{3}$/.test(v.top3) && /^\d{2}$/.test(v.bottom2);
 }
 
 export function resultInput(format: ResultFormat, v: ResultValues): ResultInput {
-  if (format === "thai_gov") return { first6: v.first6, front3: [v.f1, v.f2], back3: [v.b1, v.b2], bottom2: v.bottom2 };
+  if (format === "thai_gov") return { first6: v.first6, bottom2: v.bottom2 };
   if (format === "laos4") return { top4: v.top4 };
   return { top3: v.top3, bottom2: v.bottom2 };
 }
@@ -24,10 +24,6 @@ export function resultPairs(format: ResultFormat, v: ResultValues, l: Labels): [
   if (format === "thai_gov")
     return [
       [l.first6, v.first6],
-      [l.front1, v.f1],
-      [l.front2, v.f2],
-      [l.back1, v.b1],
-      [l.back2, v.b2],
       [l.bottom2, v.bottom2],
     ];
   if (format === "laos4") return [[l.top4, v.top4]];

@@ -134,7 +134,8 @@ export async function publishFetched(now: number, limit = 100): Promise<number> 
      JOIN lottos l ON l.id = r.lotto_id
      JOIN lotto_api_links k ON k.lotto_id = r.lotto_id AND k.slug = f.slug AND k.enabled = 1
      WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND r.draw_at > ?
-       AND f.canceled = 0 AND f.changed_at IS NULL AND l.format = 'standard'
+       AND f.canceled = 0 AND f.changed_at IS NULL AND l.format IN ('standard','thai_gov','laos4')
+       AND NOT EXISTS (SELECT 1 FROM bill_items i WHERE i.round_id = r.id AND i.status = 'pending' AND i.bet_type IN ('front3','bottom3'))
      ORDER BY r.draw_at LIMIT ?`,
     now,
     now - GIVE_UP_MS,
@@ -154,6 +155,16 @@ export async function publishFetched(now: number, limit = 100): Promise<number> 
   }
   return paid;
 }
+
+export interface LatestFetched { lotto_id: number; day_key: string; number: string | null; under_digits: string | null; canceled: number; fetched_at: number }
+
+/** The newest answer kept for each linked lottery, from the database: the API is not called. */
+export const latestFetched = () =>
+  optional(() => q<LatestFetched>(
+    `SELECT r.lotto_id, r.day_key, f.number, f.under_digits, f.canceled, f.fetched_at
+     FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
+     WHERE f.round_id = (SELECT f2.round_id FROM lotto_api_results f2 JOIN rounds r2 ON r2.id = f2.round_id WHERE r2.lotto_id = r.lotto_id ORDER BY r2.draw_at DESC LIMIT 1)`,
+  ), []);
 
 export interface LinkRow { lotto_id: number; slug: string; day_offset: number; enabled: number }
 

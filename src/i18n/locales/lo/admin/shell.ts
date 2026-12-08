@@ -22,6 +22,7 @@ export const shell: typeof th = {
     bills: "ລາຍການແທງ",
     risk: "ອັດຕາຈ່າຍ ແລະ ເກນອັ້ນ",
     lottos: "ປະເພດຫວຍ",
+    lottoLinks: "ຈັບຄູ່ API ຜົນ",
     packages: "ແພັກເກັດລາຄາ",
     games: "ເກມ ສະລັອດ ຄາສິໂນ",
     members: "ສະມາຊິກ",

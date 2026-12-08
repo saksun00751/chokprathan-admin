@@ -36,17 +36,22 @@ export function ResultDigits({ format, result, size = "md" }: { format: ResultFo
         <Part label={r.first6}>
           <Digits value={result.first6 ?? ""} size={size === "lg" ? "lg" : "md"} tone="brand" />
         </Part>
-        <div className="grid grid-cols-3 gap-3">
-          <Part label={r.front3}>
-            <span className="flex flex-col">
-              {result.front3?.map((n, i) => <Digits key={i} value={n} size="sm" />)}
-            </span>
-          </Part>
-          <Part label={r.back3}>
-            <span className="flex flex-col">
-              {result.back3?.map((n, i) => <Digits key={i} value={n} size="sm" />)}
-            </span>
-          </Part>
+        {/* Front and back threes are no longer drawn into results: only older rounds have them. */}
+        <div className={result.front3 || result.back3 ? "grid grid-cols-3 gap-3" : "grid grid-cols-1 gap-3"}>
+          {result.front3 && (
+            <Part label={r.front3}>
+              <span className="flex flex-col">
+                {result.front3.map((n, i) => <Digits key={i} value={n} size="sm" />)}
+              </span>
+            </Part>
+          )}
+          {result.back3 && (
+            <Part label={r.back3}>
+              <span className="flex flex-col">
+                {result.back3.map((n, i) => <Digits key={i} value={n} size="sm" />)}
+              </span>
+            </Part>
+          )}
           <Part label={r.bottom2}>
             <Digits value={result.bottom2} size="md" />
           </Part>

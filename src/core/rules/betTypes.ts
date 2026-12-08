@@ -16,8 +16,9 @@ export const BET_TYPES: Record<BetTypeCode, BetTypeDef> = {
   top4: { code: "top4", digits: 4, defaultRate100: 600000, defaultMaxPerNumber: 200, formats: ["laos4"] },
   top3: { code: "top3", digits: 3, defaultRate100: 95000, defaultMaxPerNumber: 2000, formats: ALL },
   tod3: { code: "tod3", digits: 3, defaultRate100: 15000, defaultMaxPerNumber: 2000, formats: ALL },
-  front3: { code: "front3", digits: 3, defaultRate100: 45000, defaultMaxPerNumber: 2000, formats: ["thai_gov"] },
-  bottom3: { code: "bottom3", digits: 3, defaultRate100: 45000, defaultMaxPerNumber: 2000, formats: ["thai_gov"] },
+  // No longer offered: kept so earlier bills and results still read and match.
+  front3: { code: "front3", digits: 3, defaultRate100: 45000, defaultMaxPerNumber: 2000, formats: [] },
+  bottom3: { code: "bottom3", digits: 3, defaultRate100: 45000, defaultMaxPerNumber: 2000, formats: [] },
   top2: { code: "top2", digits: 2, defaultRate100: 9500, defaultMaxPerNumber: 2000, formats: ALL },
   bottom2: { code: "bottom2", digits: 2, defaultRate100: 9500, defaultMaxPerNumber: 2000, formats: ALL },
   runTop: { code: "runTop", digits: 1, defaultRate100: 320, defaultMaxPerNumber: 5000, formats: ALL },

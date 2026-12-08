@@ -20,7 +20,7 @@ import { matchesLotto } from "@/domain/new-lotto";
 import { cn } from "@/lib/cn";
 import { previewResultsBulkAction, submitResultsBulkAction } from "@/server/actions/admin";
 
-type Row = { id: number; lotto: string; shortName: string; thaiName: string; slug: string; group: string; flag: string | null; format: ResultFormat; label: string; closesAt: number; late: boolean; bills: number; api: Fetched | null };
+type Row = { id: number; lotto: string; shortName: string; thaiName: string; slug: string; group: string; flag: string | null; format: ResultFormat; label: string; closesAt: number; late: boolean; bills: number; api: Fetched | null; needs: "check" | "type" };
 const cell =
   "tnum h-10 w-full min-w-0 rounded-control border border-line-strong bg-surface px-2 text-center text-base font-semibold tracking-[0.15em] focus-visible:border-brand";
 
@@ -44,7 +44,9 @@ export function BulkResults({ rows, groups }: { rows: Row[]; groups: LottoGroupI
   const ready = rows.filter((r) => view(r).send && resultComplete(r.format, get(r)));
   const [picked, setPicked] = useState("all");
   const [query, setQuery] = useState("");
-  const sections = byGroup(rows, groups);
+  // Rounds to look at first stand on their own above the groups; the rest is grouped as before.
+  const checks = rows.filter((r) => r.needs === "check");
+  const sections = byGroup(rows.filter((r) => r.needs !== "check"), groups);
   const labelOf = (g: LottoGroupInfo) => groupName(g, lang, t.lotto.groups);
   // The picked group empties once its results are saved.
   const filter = sections.some((s) => s.group.code === picked) ? picked : "all";
@@ -55,7 +57,7 @@ export function BulkResults({ rows, groups }: { rows: Row[]; groups: LottoGroupI
   /** Filled rounds the filter hides: they are still sent, so the confirmation says so. */
   const hiddenReady = ready.filter((r) => !shown.has(r.id)).length;
   const chips = [
-    { id: "all", label: t.common.all, count: rows.length },
+    { id: "all", label: t.common.all, count: rows.length - checks.length },
     ...sections.map((s) => ({ id: s.group.code, label: labelOf(s.group), count: s.lottos.length })),
   ];
 
@@ -95,12 +97,8 @@ export function BulkResults({ rows, groups }: { rows: Row[]; groups: LottoGroupI
             </div>
           </div>
           {r.format === "thai_gov" ? (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              <div className="col-span-3 sm:col-span-2">{input(r, "first6", br.first6, 6)}</div>
-              {input(r, "f1", br.front1, 3)}
-              {input(r, "f2", br.front2, 3)}
-              {input(r, "b1", br.back1, 3)}
-              {input(r, "b2", br.back2, 3)}
+            <div className="grid max-w-sm grid-cols-[2fr_1fr] gap-2">
+              {input(r, "first6", br.first6, 6)}
               {input(r, "bottom2", br.bottom2, 2)}
             </div>
           ) : r.format === "laos4" ? (
@@ -112,10 +110,10 @@ export function BulkResults({ rows, groups }: { rows: Row[]; groups: LottoGroupI
             </div>
           )}
         </div>
+        {r.needs === "check" && !r.api?.changed && !r.api?.canceled && <p className="mt-2 text-sm font-medium text-danger">{br.queue.threes}</p>}
         {r.api && (
           <div className="mt-2">
             <ApiResultNote
-              rest={r.format === "thai_gov"}
               api={r.api}
               source={view(r).source}
               tick={ticks[r.id]}
@@ -212,6 +210,15 @@ export function BulkResults({ rows, groups }: { rows: Row[]; groups: LottoGroupI
           </button>
         ))}
       </div>
+      {checks.length > 0 && (
+        <section hidden={!checks.some((r) => shown.has(r.id))} aria-labelledby="results-check" className="rounded-card border border-danger/40 bg-danger/5 p-3">
+          <h3 id="results-check" className="text-sm font-semibold text-danger">
+            {fmt(br.queue.checkTitle, { n: checks.filter((r) => shown.has(r.id)).length })}
+          </h3>
+          <p className="mb-2 text-xs text-ink-2">{br.queue.checkHint}</p>
+          <ul className="flex flex-col gap-3">{checks.map(row)}</ul>
+        </section>
+      )}
       {sections.map((s) => {
         const visible = s.lottos.filter((r) => shown.has(r.id)).length;
         return (

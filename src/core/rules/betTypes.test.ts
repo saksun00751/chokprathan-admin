@@ -5,17 +5,12 @@ describe("bet types per result format", () => {
   test("standard draws", () => {
     expect(betTypesFor("standard")).toEqual(["top3", "tod3", "top2", "bottom2", "runTop", "runBottom"]);
   });
-  test("Thai government draw adds front and bottom three", () => {
-    expect(betTypesFor("thai_gov")).toEqual([
-      "top3",
-      "tod3",
-      "front3",
-      "bottom3",
-      "top2",
-      "bottom2",
-      "runTop",
-      "runBottom",
-    ]);
+  test("Thai government draw offers what the first prize and bottom two decide", () => {
+    expect(betTypesFor("thai_gov")).toEqual(["top3", "tod3", "top2", "bottom2", "runTop", "runBottom"]);
+  });
+  test("front and back three are offered by no format, but still known", () => {
+    for (const f of ["standard", "thai_gov", "laos4"] as const) expect(betTypesFor(f)).not.toContain("front3");
+    expect(BET_TYPES.bottom3.digits).toBe(3);
   });
   test("Laos four-digit draw adds 4 ตัวบน", () => {
     expect(betTypesFor("laos4")).toEqual(["top4", "top3", "tod3", "top2", "bottom2", "runTop", "runBottom"]);
