@@ -93,7 +93,7 @@ async function HistoryBody({ searchParams }: Pick<PageProps<"/[lang]/result-hist
                 </span>
               </Td>
               <Td>
-                <span className="block">{r.staff ?? h.system}</span>
+                <span className="block">{r.staff ?? (r.fromApi ? h.systemApi : h.systemRandom)}</span>
                 {r.resultedAt !== null && <span className="block text-xs whitespace-nowrap text-ink-3">{formatDateTime(r.resultedAt, lang)}</span>}
               </Td>
               <Td align="right" className="tnum">

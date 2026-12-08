@@ -38,7 +38,8 @@ export const ops: typeof th = {
     clear: "Clear filters",
     result: "Result",
     entered: "Entered by",
-    system: "System",
+    systemApi: "System (API)",
+    systemRandom: "System random draw",
     corrected: "Corrected",
     payout: "Paid out",
     none: "No resulted draws match these filters",
@@ -142,6 +143,7 @@ export const ops: typeof th = {
     items: {
       govTwoBoxes: "The government lottery result now takes two boxes: first prize and bottom two",
       memberNoThrees: "Front-three and bottom-three bets on the government lottery are no longer taken",
+      historyApi: "Result history tells rounds the system paid from the API apart from its random draws",
       resultsQueue: "The results page shows only rounds a person must act on: those to check come first, rounds waiting for the API are folded below, and the menu count counts real work only",
       laosApi: "Lao four-digit lotteries can now be linked to the API; the system results them on its own only when the bottom two match the last four digits, otherwise staff type the result",
       lottoLinksPage: "Result API links menu: linked and unlinked lotteries with the latest fetched result, set up on one page",

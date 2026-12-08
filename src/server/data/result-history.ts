@@ -9,10 +9,11 @@ import { getI18n } from "@/i18n/rsc";
 import { q } from "@/server/db";
 import { listGroups } from "@/server/services/lotto-groups";
 import { listLottos } from "@/server/services/lottos";
+import { apiReady } from "@/server/services/lotto-sync";
 import { toRound, type RoundRow } from "@/server/services/rounds";
 import { requireEmployee } from "@/server/session";
 
-type Row = RoundRow & { staff: string | null; corrected: number; bills: number; payout: number | null };
+type Row = RoundRow & { staff: string | null; from_api: number; corrected: number; bills: number; payout: number | null };
 
 /** One page of resulted draws, newest first. */
 export async function getResultHistory(params: Record<string, string | string[] | undefined>) {
@@ -20,7 +21,7 @@ export async function getResultHistory(params: Record<string, string | string[] 
   await requireEmployee("rounds.view");
   await io();
   const filter = parseHistoryFilter(params, dayKey(Date.now()));
-  const [lottos, groups] = await Promise.all([listLottos({ includeDisabled: true }), listGroups()]);
+  const [lottos, groups, api] = await Promise.all([listLottos({ includeDisabled: true }), listGroups(), apiReady()]);
   const named = lottos.map((l) => ({ ...l, shortName: lottoShort(l, lang, t) }));
   // The search takes the name in this language, the Thai one, or the link code.
   const here = lottoIdsFor(named, filter);
@@ -30,7 +31,9 @@ export async function getResultHistory(params: Record<string, string | string[] 
     ids !== null && ids.length === 0
       ? []
       : await q<Row>(
+          // No staff name: paid from the API when an answer was kept for the round (never pruned), else drawn at random.
           `SELECT r.*, e.name AS staff,
+                  ${api ? "EXISTS (SELECT 1 FROM lotto_api_results f WHERE f.round_id = r.id)" : "0"} AS from_api,
                   EXISTS (SELECT 1 FROM round_results x WHERE x.round_id = r.id AND x.kind = 'correction' AND x.status = 'confirmed') AS corrected,
                   (SELECT COUNT(*) FROM bills b WHERE b.round_id = r.id AND b.status IN ('pending','won','lost')) AS bills,
                   (SELECT SUM(total_payout) FROM bills b WHERE b.round_id = r.id AND b.status = 'won') AS payout
@@ -62,8 +65,9 @@ export async function getResultHistory(params: Record<string, string | string[] 
           label: roundName(r, lang, t),
           result: r.result,
           resultedAt: r.resultedAt,
-          /** null: drawn by the system. */
+          /** null: the system did it, from the API or by a random draw. */
           staff: row.staff,
+          fromApi: row.from_api === 1,
           corrected: !!row.corrected,
           bills: row.bills,
           payout: row.payout ?? 0,
