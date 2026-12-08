@@ -304,6 +304,7 @@ export const people: typeof th = {
     },
     actions: {
       "round.result": "Entered result",
+      "round.result.api": "Result paid from the API automatically",
       "lotto.api_link": "Linked a lottery to the result API",
       "round.result.enter": "Typed a result",
       "round.result.mismatch": "Confirmation did not match",

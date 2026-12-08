@@ -3,7 +3,7 @@ import { bkkMs } from "@/core/rules/time";
 import { invalidate } from "@/server/cache";
 import { q, q1, run } from "@/server/db";
 import { hasTestDb, resetDb } from "@/test/db";
-import { changedResulted, fetchedFor, getSyncStatus, saveLink, syncResults, toFetched } from "./lotto-sync";
+import { changedResulted, fetchedFor, getSyncStatus, publishFetched, saveLink, syncResults, toFetched } from "./lotto-sync";
 
 const STAFF = 1;
 const now = bkkMs(2026, 12, 4, 18, 0);
@@ -134,5 +134,58 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     expect(await link(await addLotto("lao", "laos4"))).toEqual({ ok: false, reason: "notEligible" });
     expect(await saveLink(lotto, { slug: "a b", dayOffset: 0, enabled: true }, STAFF, now)).toEqual({ ok: false, reason: "badSlug" });
     expect(await saveLink(999_999, { slug: "a", dayOffset: 0, enabled: true }, STAFF, now)).toEqual({ ok: false, reason: "notFound" });
+  });
+
+  const status = async (id: number) => (await q1<{ status: string; result: string | null; resulted_by: number | null }>("SELECT status, result, resulted_by FROM rounds WHERE id = ?", id))!;
+
+  test("pays a standard round as soon as the API answers", async () => {
+    await link();
+    await sync(now);
+    expect(await publishFetched(now)).toBe(1);
+    const r = await status(round);
+    expect(r).toMatchObject({ status: "resulted", resulted_by: null });
+    expect(JSON.parse(r.result!)).toEqual({ top3: "025", bottom2: "58" });
+    expect(await q("SELECT action FROM audit_log WHERE target = ?", `round:${round}`)).toEqual([{ action: "round.result.api" }]);
+    expect(await publishFetched(now)).toBe(0);
+  });
+
+  test("leaves the government lottery, a changed answer and a switched-off link for staff", async () => {
+    const gov = await addLotto("gov", "thai_gov");
+    await link(gov);
+    lotto = gov;
+    const draw = await addRound("2026-12-04", now - 60_000);
+    answer = { number: "272375", under: "83" };
+    await sync(now);
+    expect(await publishFetched(now)).toBe(0);
+    expect((await status(draw)).status).toBe("scheduled");
+
+    lotto = (await q1<{ id: number }>("SELECT id FROM lottos WHERE slug = 't'"))!.id;
+    await link(lotto);
+    answer = { number: "89025", under: "58" };
+    await sync(now);
+    await run("UPDATE lotto_api_results SET changed_at = ? WHERE round_id = ?", now, round);
+    expect(await publishFetched(now)).toBe(0);
+    await run("UPDATE lotto_api_results SET changed_at = NULL WHERE round_id = ?", round);
+    await saveLink(lotto, { slug: "a", dayOffset: 0, enabled: false }, STAFF, now);
+    expect(await publishFetched(now)).toBe(0);
+    expect((await status(round)).status).toBe("scheduled");
+  });
+
+  test("keeps comparing a round it paid itself, so a corrected answer is flagged", async () => {
+    await link();
+    await sync(now);
+    await publishFetched(now);
+    answer = { number: "89026", under: "58" };
+    await sync(now + 2 * 60_000);
+    expect(await changedResulted(now + 2 * 60_000)).toHaveLength(1);
+    calls = [];
+    await sync(now + 4 * 60 * 60_000);
+    expect(calls).toEqual([]);
+  });
+
+  test("never pays rounds older than the fetch window", async () => {
+    await link();
+    await sync(now);
+    expect(await publishFetched(now + 4 * 24 * 60 * 60_000)).toBe(0);
   });
 });

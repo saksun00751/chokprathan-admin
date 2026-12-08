@@ -42,6 +42,15 @@ export function apiBoxes(format: ResultFormat, number: string, under: string) {
   return format === "thai_gov" && /^\d{6}$/.test(number) && /^\d{2}$/.test(under) ? { first6: number, bottom2: under } : null;
 }
 
+/**
+ * What the system may pay on its own from one fetched answer: standard lotteries only. The government
+ * lottery still needs its threes typed, and a cancelled draw (a full refund) is left for staff.
+ */
+export function autoInput(format: ResultFormat, f: { number: string | null; under: string | null; canceled: boolean }): { top3: string; bottom2: string } | null {
+  if (format !== "standard" || f.canceled || !f.number || !f.under) return null;
+  return standardBoxes(f.number, f.under);
+}
+
 export const wantedDate = (drawAt: number, dayOffset: number) => addDays(dayKey(drawAt), dayOffset);
 
 /** Minutes between two "HH:MM" times, the short way round the clock. */

@@ -25,7 +25,7 @@ export type WhatsNewKey =
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
   | "memberHomeTidy" | "memberCheckinCards"
-  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov";
+  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -43,6 +43,10 @@ export interface Release {
 
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
+  {
+    day: "2026-12-08",
+    items: [{ key: "apiAutoPay", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } }],
+  },
   {
     day: "2026-12-05",
     items: [

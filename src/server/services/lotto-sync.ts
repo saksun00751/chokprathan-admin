@@ -1,10 +1,12 @@
 import "server-only";
-import { comparedRows, latestOf, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
+import { autoInput, comparedRows, latestOf, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
 import { q, q1, run, withLock } from "@/server/db";
+import type { ResultFormat } from "@/core/rules/types";
 import type { Fetched } from "@/domain/result-values";
 import { fetchApiDay, lottoApiConfigured } from "@/server/lotto-api";
 import { audit } from "./audit";
 import { getLotto } from "./lottos";
+import { submitApiResult } from "./results";
 
 /**
  * The result API is an extra: a server whose migration (1146) or grants (1142) are not in place yet
@@ -23,6 +25,8 @@ async function optional<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 
 const GAP_MS = 60_000;
 const GIVE_UP_MS = 3 * 24 * 60 * 60_000;
+/** How long a round paid from the API is still compared with what the API says, to catch a correction. */
+const RECHECK_MS = 3 * 60 * 60_000;
 
 /** False until the migration and grants of the result API are in place. */
 export const apiReady = () =>
@@ -59,6 +63,14 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
   // "Fetch again" also re-reads recent days, so a changed result is noticed.
   if (opts.force)
     for (const s of await q<{ api_date: string }>("SELECT DISTINCT api_date FROM lotto_api_results WHERE fetched_at > ?", now - GIVE_UP_MS)) dates.add(s.api_date);
+  // Rounds the system paid itself leave the waiting list at once: keep asking for a while so a corrected answer is flagged.
+  else
+    for (const s of await optional(() => q<{ api_date: string }>(
+      `SELECT DISTINCT f.api_date FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
+       WHERE r.status = 'resulted' AND r.resulted_by IS NULL AND r.resulted_at > ? AND f.changed_at IS NULL`,
+      now - RECHECK_MS,
+    ), []))
+      dates.add(s.api_date);
   if (dates.size === 0) return none;
   const last = (await getSyncStatus())?.last_try_at ?? 0;
   if (!opts.force && now - last < GAP_MS) return { ...none, waiting: rows.length };
@@ -104,6 +116,43 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
     error,
   );
   return { waiting: rows.length, calls, stored };
+}
+
+type Ready = { round_id: number; slug: string; format: ResultFormat; number: string | null; under_digits: string | null; canceled: number };
+
+/**
+ * Pay closed rounds from what the API answered, as soon as it answers. Only an answer the API still
+ * gives counts (one it has changed waits for staff), only through a link that is on, and only for
+ * rounds drawn within the fetch window, so switching this on never pays old rounds in one go.
+ */
+export async function publishFetched(now: number, limit = 100): Promise<number> {
+  if (!lottoApiConfigured()) return 0;
+  const rows = await optional(() => q<Ready>(
+    `SELECT r.id AS round_id, f.slug, l.format, f.number, f.under_digits, f.canceled
+     FROM lotto_api_results f
+     JOIN rounds r ON r.id = f.round_id
+     JOIN lottos l ON l.id = r.lotto_id
+     JOIN lotto_api_links k ON k.lotto_id = r.lotto_id AND k.slug = f.slug AND k.enabled = 1
+     WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND r.draw_at > ?
+       AND f.canceled = 0 AND f.changed_at IS NULL AND l.format = 'standard'
+     ORDER BY r.draw_at LIMIT ?`,
+    now,
+    now - GIVE_UP_MS,
+    limit,
+  ), []);
+  let paid = 0;
+  for (const r of rows) {
+    const input = autoInput(r.format, { number: r.number, under: r.under_digits, canceled: r.canceled === 1 });
+    if (!input) continue;
+    try {
+      const outcome = await submitApiResult(r.round_id, input, r.slug, now);
+      if (outcome.ok) paid++;
+      else console.error(`[lotto results] round ${r.round_id} not paid from the API: ${outcome.error}`);
+    } catch (error) {
+      console.error(`[lotto results] round ${r.round_id} failed:`, error instanceof Error ? error.message : error);
+    }
+  }
+  return paid;
 }
 
 export interface LinkRow { lotto_id: number; slug: string; day_offset: number; enabled: number }

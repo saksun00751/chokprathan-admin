@@ -17,7 +17,7 @@ vi.mock("./ratelimit", () => ({ pruneRateLimits: vi.fn(async () => {}) }));
 vi.mock("./activities", () => ({ settlePendingGuesses: vi.fn(async () => {}) }));
 vi.mock("@/server/stats/rollup", () => ({ rollupStats: vi.fn(async () => {}) }));
 vi.mock("./game-sync", () => ({ syncIfDue: vi.fn(async () => {}) }));
-vi.mock("./lotto-sync", () => ({ syncResultsLocked: vi.fn(async () => {}) }));
+vi.mock("./lotto-sync", () => ({ syncResultsLocked: vi.fn(async () => {}), publishFetched: vi.fn(async () => 0) }));
 vi.mock("./audit", () => ({ sealAudit: jobs.sealAudit, verifyAudit: vi.fn(async () => {}) }));
 
 import { tick } from "./scheduler";

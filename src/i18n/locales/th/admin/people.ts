@@ -302,6 +302,7 @@ export const people = {
     },
     actions: {
       "round.result": "กรอกผลรางวัล",
+      "round.result.api": "ออกผลจาก API อัตโนมัติ",
       "lotto.api_link": "จับคู่หวยกับ API ผล",
       "round.result.enter": "กรอกผลรอยืนยัน",
       "round.result.mismatch": "ยืนยันผลไม่ตรง",

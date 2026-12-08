@@ -109,6 +109,7 @@ export const ops: typeof th = {
     areas: { member: "Member site", admin: "Back office" },
     kinds: { added: "Added", changed: "Changed", removed: "Removed" },
     items: {
+      apiAutoPay: "Standard lotteries linked to the API now get their result and pay out as soon as the API answers; the government lottery, cancelled draws and changed answers still wait for staff",
       apiResults: "Results of linked lotteries are filled in for you; they are paid only after staff tick them as checked",
       apiLink: "Lotteries can be linked to a result API entry in lottery settings (once the API is set up)",
       apiGov: "The government lottery now gets its first prize and bottom two filled in; type the front and back threes",
@@ -531,7 +532,7 @@ export const ops: typeof th = {
       sample: "Result of {date}: number {number} · bottom {under}",
       sampleCanceled: "No draw on {date} (cancelled)",
       sampleNone: "No result on {date}",
-      fills: "Would fill 3 top {top3} · 2 bottom {bottom2}",
+      fills: "Once drawn, the system results and pays this on its own: 3 top {top3} · 2 bottom {bottom2}",
       fillsGov: "Fills first prize {first6} · bottom two {bottom2} (type the front and back threes yourself)",
       timeGap: "The API time ({api}) is far from our result time ({ours}). Check the entry",
       shared: "This entry is already used by {names}",

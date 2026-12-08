@@ -9,12 +9,12 @@ import { refreshRoundConfigs } from "./round-configs";
 import { settlePendingGuesses } from "./activities";
 import { rollupStats } from "@/server/stats/rollup";
 import { syncIfDue } from "./game-sync";
-import { syncResultsLocked } from "./lotto-sync";
+import { publishFetched, syncResultsLocked } from "./lotto-sync";
 import { sealAudit, verifyAudit } from "./audit";
 
 /**
- * Background work: create upcoming rounds, draw auto-result rounds, finish interrupted
- * settlements, expire deposits, and clean up old rows. Every app instance runs the timer, but
+ * Background work: create upcoming rounds, draw auto-result rounds, pay rounds the result API has
+ * answered, finish interrupted settlements, expire deposits, and clean up old rows. Every app instance runs the timer, but
  * a MariaDB named lock lets only one of them do the work at a time. The admin app uses its own
  * lock name so it never contends with the member app's scheduler.
  */
@@ -68,6 +68,7 @@ export async function tick(now = Date.now()) {
         await job("round configs", () => refreshRoundConfigs(now));
       }
       await job("auto results", () => autoResults(now));
+      await job("api results", () => publishFetched(now));
       await job("settlement", () => resumeSettlements(now));
       await job("guess settlement", () => settlePendingGuesses(now));
       await job("deposit expiry", () => expireDeposits(now));

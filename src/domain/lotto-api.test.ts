@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { bkkMs } from "@/core/rules/time";
-import { apiBoxes, changedRows, clockGap, latestOf, refetchOutcome, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
+import { apiBoxes, autoInput, changedRows, clockGap, latestOf, refetchOutcome, mayLink, parseApiDay, pickStores, standardBoxes, wantedDate } from "./lotto-api";
 
 const entry = (en: string, result: unknown) => ({ en, th: "ก", time: "17:30", result });
 
@@ -119,5 +119,20 @@ describe("the boxes the API can fill", () => {
   test("stay as before for the other formats", () => {
     expect(apiBoxes("standard", "89025", "58")).toEqual({ top3: "025", bottom2: "58" });
     expect(apiBoxes("laos4", "63882", "63")).toBeNull();
+  });
+});
+
+describe("what the system pays on its own", () => {
+  const drawn = { number: "89025", under: "58", canceled: false };
+  test("a standard lottery takes the last three and the bottom two", () => {
+    expect(autoInput("standard", drawn)).toEqual({ top3: "025", bottom2: "58" });
+  });
+  test("the government lottery waits for staff to type its threes", () => {
+    expect(autoInput("thai_gov", { number: "123456", under: "58", canceled: false })).toBeNull();
+  });
+  test("a cancelled draw or a broken answer is left for staff", () => {
+    expect(autoInput("standard", { number: null, under: null, canceled: true })).toBeNull();
+    expect(autoInput("standard", { ...drawn, under: "5" })).toBeNull();
+    expect(autoInput("laos4", drawn)).toBeNull();
   });
 });

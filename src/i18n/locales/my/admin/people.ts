@@ -304,6 +304,7 @@ export const people: typeof th = {
     },
     actions: {
       "round.result": "ရလဒ် ထည့်ခဲ့",
+      "round.result.api": "API မှ ရလဒ်ကို အလိုအလျောက် ထုတ်ပြန်ခဲ့",
       "lotto.api_link": "ထီကို ရလဒ် API နှင့် ချိတ်ခဲ့",
       "round.result.enter": "အတည်ပြုရန် ရလဒ်ထည့်သည်",
       "round.result.mismatch": "အတည်ပြုချက် မကိုက်ညီ",

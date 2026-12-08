@@ -87,7 +87,15 @@ export async function previewResult(roundId: number, input: ResultInput, now = D
 }
 
 /** The round gets its result and every bill is paid. */
-export async function submitResult(roundId: number, input: ResultInput, actorId: number, now = Date.now()): Promise<{ ok: true } | Refusal> {
+export const submitResult = (roundId: number, input: ResultInput, actorId: number, now = Date.now()) => recordResult(roundId, input, actorId, null, now);
+
+/**
+ * The result API's answer, paid by the system with nobody in between. The same checks as staff: a round
+ * that already has a result, or is cancelled or still open, is refused.
+ */
+export const submitApiResult = (roundId: number, input: ResultInput, slug: string, now = Date.now()) => recordResult(roundId, input, null, slug, now);
+
+async function recordResult(roundId: number, input: ResultInput, actorId: number | null, apiSlug: string | null, now: number): Promise<{ ok: true } | Refusal> {
   const p = await prepare(roundId, input);
   if (!p.ok) return p.refusal;
   const outcome = await tx(async (): Promise<{ ok: true } | Refusal> => {
@@ -108,7 +116,8 @@ export async function submitResult(roundId: number, input: ResultInput, actorId:
       now,
     );
     await run("UPDATE rounds SET status = 'resulted', result = ?, resulted_at = ?, resulted_by = ? WHERE id = ?", json.str(p.result), now, actorId, roundId);
-    await audit(actorId, "round.result", `round:${roundId}`, p.result, now);
+    if (apiSlug === null) await audit(actorId, "round.result", `round:${roundId}`, p.result, now);
+    else await audit(null, "round.result.api", `round:${roundId}`, { result: p.result, slug: apiSlug }, now);
     return { ok: true };
   });
   if (!outcome.ok) return outcome;
