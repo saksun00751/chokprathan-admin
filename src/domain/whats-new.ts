@@ -46,7 +46,7 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-09",
     items: [
-      { key: "weeklyCashbackReport", area: "admin", kind: "added", link: { href: "/reports/weeklycashback", need: "reports.view" } },
+      { key: "weeklyCashbackReport", area: "admin", kind: "added", link: { href: "/reports", need: "reports.view" } },
       { key: "weeklyCashback", area: "admin", kind: "changed" },
       { key: "payoutApproval", area: "admin", kind: "added", link: { href: "/payout-approvals", need: "rounds.result" } },
     ],
