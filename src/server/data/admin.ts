@@ -8,7 +8,7 @@ import { maskAccount, maskPhone } from "@/domain/banks";
 import type { LottoGroupInfo } from "@/domain/lotto-groups";
 import { type MemberListView, type MemberSort } from "@/domain/member-list";
 import { dayKey, dayStartMs } from "@/core/rules/time";
-import type { LottoGroup, ResultFormat } from "@/core/rules/types";
+import type { LottoGroup, ResultFormat, RoundResult } from "@/core/rules/types";
 import { json, q, q1, tolerateMissingTable } from "@/server/db";
 import { can, type Employee } from "@/server/services/employee-auth";
 import { listBanners } from "@/server/services/banners";
@@ -253,7 +253,7 @@ export async function getAdminRound(roundId: number) {
   const lotto = (await getLotto(round.lottoId))!;
   const fetchedRow = lottoApiConfigured() ? (await fetchedFor([roundId]))[0] : undefined;
   const canCorrect = can(viewer, "rounds.correct");
-  const [lastRun, totals, liability, exposure, manual] = await Promise.all([
+  const [lastRun, totals, liability, exposure, manual, entries] = await Promise.all([
     q1<{ status: string }>("SELECT status FROM settlement_runs WHERE round_id = ? ORDER BY id DESC LIMIT 1", roundId),
     roundTotals(roundId),
     q<{ bet_type: string; max: number; stake: number }>(
@@ -262,9 +262,26 @@ export async function getAdminRound(roundId: number) {
     ),
     exposureTable(roundId, { limit: 80 }),
     manualLimitList(roundId),
+    q<{ id: number; kind: string | null; result: string | null; status: string; entered_at: number; reason: string | null; staff: string | null }>(
+      `SELECT x.id, x.kind, x.result, x.status, x.entered_at, x.reason, e.name AS staff
+       FROM round_results x LEFT JOIN employees e ON e.id = x.entered_by
+       WHERE x.round_id = ? AND x.status IN ('confirmed','superseded') ORDER BY x.entered_at DESC, x.id DESC`,
+      roundId,
+    ),
   ]);
   return {
     serverNow: now,
+    /** Every result the round had, newest first. `staff` null: the system, from the API when an answer was kept, else by random draw. */
+    history: entries.map((x) => ({
+      id: x.id,
+      kind: (x.kind === "correction" || x.kind === "cancel" ? x.kind : "result") as "result" | "correction" | "cancel",
+      result: json.parse<RoundResult | null>(x.result, null),
+      current: x.status === "confirmed",
+      at: x.entered_at,
+      reason: x.reason,
+      staff: x.staff,
+    })),
+    resultedBy: entries.find((x) => x.status === "confirmed")?.staff ?? null,
     api: fetchedRow ? toFetched(fetchedRow) : null,
     canResult: can(viewer, "rounds.result"),
     // Only a draw that already has bills keeps old prices; the others follow the settings by themselves.

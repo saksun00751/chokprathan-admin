@@ -32,6 +32,8 @@ async function RoundBody({ params }: Pick<PageProps<"/[lang]/rounds/[roundId]">,
   if (!data) notFound();
   const { round, lotto } = data;
   const rd = t.admin.ops.round;
+  // No staff name: the system drew it, from the API when an answer was kept for the round, else at random.
+  const who = (name: string | null) => name ?? (data.api ? rd.history.api : rd.history.random);
   const phase = { tone: PHASE_TONE[round.phase], label: t.admin.shell.phase[round.phase] };
 
   return (
@@ -113,6 +115,7 @@ async function RoundBody({ params }: Pick<PageProps<"/[lang]/rounds/[roundId]">,
                   </p>
                 )}
                 {round.resultedAt && <p className="mt-3 text-xs text-ink-3">{fmt(rd.resultedAt, { time: formatDateTime(round.resultedAt, lang) })}</p>}
+                <p className="mt-1 text-xs text-ink-3">{fmt(rd.resultedBy, { name: who(data.resultedBy) })}</p>
               </>
             ) : round.phase === "closed" ? (
               data.canResult ? (
@@ -129,6 +132,26 @@ async function RoundBody({ params }: Pick<PageProps<"/[lang]/rounds/[roundId]">,
               </p>
             )}
           </Card>
+          {data.history.length > 0 && (
+            <Card className="p-5">
+              <h2 className="mb-3 font-semibold">{rd.history.title}</h2>
+              <ol className="flex flex-col divide-y divide-line">
+                {data.history.map((h) => (
+                  <li key={h.id} className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                      {rd.history.kind[h.kind]}
+                      {h.current && <Badge tone="success">{rd.history.current}</Badge>}
+                    </span>
+                    {h.result && <span className="tnum text-sm font-semibold tracking-[0.06em]">{`${h.result.first6 ?? h.result.top4 ?? h.result.top3} / ${h.result.bottom2}`}</span>}
+                    <span className="text-xs text-ink-3">
+                      {fmt(rd.history.by, { name: who(h.staff), time: formatDateTime(h.at, lang) })}
+                    </span>
+                    {h.reason && <span className="text-xs text-ink-2">{fmt(rd.history.reason, { reason: h.reason })}</span>}
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          )}
           {data.canCorrect && (
             <Card className="flex flex-col p-5">
               <CorrectionPanel roundId={round.id} format={lotto.format} round={`${lotto.name} ${round.label}`} />
