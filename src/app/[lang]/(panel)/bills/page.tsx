@@ -104,6 +104,7 @@ async function BillsBody({ searchParams }: Pick<PageProps<"/[lang]/bills">, "sea
                   <Flag code={b.flag} className="size-5" />
                   <span>
                     {b.lotto} <span className="text-ink-3">{b.round}</span>
+                    <span className="block text-xs whitespace-nowrap text-ink-3">{fmt(bl.drawAt, { time: formatDateTime(b.drawAt, lang) })}</span>
                   </span>
                 </span>
               </Td>

@@ -6,12 +6,12 @@ import { fmt, formatClock, formatNumber } from "@/i18n/format";
 
 export interface WaitingRow { id: number; shortName: string; label: string; flag: string | null; drawAt: number; lateAt: number; bills: number; fetched: boolean }
 
-/** Rounds the API should still answer: nothing to do yet, so the list stays folded. */
+/** Rounds the API should still answer: nothing to do yet, shown open below the work. */
 export function ApiWaiting({ rows }: { rows: WaitingRow[] }) {
   const q = useI18n().t.admin.ops.results.queue;
   if (rows.length === 0) return null;
   return (
-    <details className="rounded-card border border-line bg-surface shadow-card">
+    <details open className="rounded-card border border-line bg-surface shadow-card">
       <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
         <span className="font-semibold">{fmt(q.waitingTitle, { n: formatNumber(rows.length) })}</span>
         <span className="text-xs text-ink-3">{q.waitingHint}</span>

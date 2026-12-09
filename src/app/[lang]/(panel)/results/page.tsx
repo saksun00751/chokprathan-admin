@@ -26,7 +26,7 @@ export default async function ResultsPage() {
 
 async function Body() {
   const [{ rounds, groups, sync, autoPay }, { t }] = await Promise.all([getAwaitingResults(), getI18n()]);
-  // Rounds the API may still answer are only listed, folded: the work is the rest.
+  // Rounds the API may still answer are only listed, open: the work is the rest.
   const work = rounds.flatMap((r) => (r.needs === "waiting" ? [] : [{ ...r, needs: r.needs }]));
   const waiting = rounds.flatMap((r) =>
     r.needs === "waiting" ? [{ id: r.id, shortName: r.shortName, label: r.label, flag: r.flag, drawAt: r.drawAt, lateAt: r.drawAt + LATE_AFTER_MS, bills: r.bills, fetched: r.api !== null }] : [],

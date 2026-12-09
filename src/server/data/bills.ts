@@ -25,12 +25,13 @@ interface BillRow {
   round_id: number;
   round_no: number | null;
   closes_at: number;
+  draw_at: number;
   planned_close: number | null;
 }
 
 const BILLS = `FROM bills b JOIN rounds r ON r.id = b.round_id JOIN users u ON u.id = b.user_id`;
 const COLUMNS = `b.id, b.code, b.status, b.total_stake, b.total_payout, b.created_at, b.user_id, u.name, u.phone,
-       r.lotto_id, b.round_id, r.round_no, r.closes_at, r.planned_close`;
+       r.lotto_id, b.round_id, r.round_no, r.closes_at, r.draw_at, r.planned_close`;
 
 /** One page of members' bills, newest first. */
 export async function getBills(filter: BillFilter) {
@@ -62,6 +63,7 @@ export async function getBills(filter: BillFilter) {
         stake: b.total_stake,
         payout: b.total_payout,
         createdAt: b.created_at,
+        drawAt: b.draw_at,
         member: { id: b.user_id, name: b.name, phone: view.phone(b.phone) },
         lotto: lotto ? lottoShort(lotto, lang, t) : "-",
         flag: lotto?.flag ?? null,

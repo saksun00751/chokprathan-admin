@@ -120,7 +120,7 @@ export async function getAdminRounds({ day: dayParam, lottoId, phase }: { day?: 
       `SELECT r.*,
               (SELECT COUNT(*) FROM bills b WHERE b.round_id = r.id AND b.status != 'cancelled') AS bills,
               (SELECT SUM(total_stake) FROM bills b WHERE b.round_id = r.id AND b.status IN ('pending','won','lost')) AS stake
-       FROM rounds r WHERE r.day_key = ? ${lottoId ? "AND r.lotto_id = ?" : ""} ORDER BY r.closes_at LIMIT 400`,
+       FROM rounds r WHERE r.day_key = ? ${lottoId ? "AND r.lotto_id = ?" : ""} ORDER BY r.closes_at DESC LIMIT 400`,
       ...(lottoId ? [day, lottoId] : [day]),
     ),
     listLottos({ includeDisabled: true }),

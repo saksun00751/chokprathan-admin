@@ -25,7 +25,7 @@ export type WhatsNewKey =
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
   | "memberHomeTidy" | "memberCheckinCards"
-  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl" | "lineAlerts" | "recheckDay" | "payoutApproval" | "payoutNoWinners" | "weeklyCashback" | "weeklyCashbackReport";
+  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl" | "lineAlerts" | "recheckDay" | "payoutApproval" | "payoutNoWinners" | "roundsNewestFirst" | "apiWaitingOpen" | "billDrawTime" | "weeklyCashback" | "weeklyCashbackReport";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -46,6 +46,9 @@ export const RELEASES: readonly Release[] = [
   {
     day: "2026-12-09",
     items: [
+      { key: "billDrawTime", area: "admin", kind: "changed", link: { href: "/bills", need: "members.view" } },
+      { key: "apiWaitingOpen", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } },
+      { key: "roundsNewestFirst", area: "admin", kind: "changed", link: { href: "/rounds", need: "rounds.view" } },
       { key: "payoutNoWinners", area: "admin", kind: "changed", link: { href: "/payout-approvals", need: "rounds.result" } },
       { key: "weeklyCashbackReport", area: "admin", kind: "added", link: { href: "/reports", need: "reports.view" } },
       { key: "weeklyCashback", area: "admin", kind: "changed" },
