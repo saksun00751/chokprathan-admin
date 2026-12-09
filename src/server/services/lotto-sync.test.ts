@@ -384,6 +384,21 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
       expect(await releaseEmptyHolds(now + 120_000)).toBe(0);
     });
 
+    test("a held round whose bill wins on two items stays listed and is not released as empty", async () => {
+      answer = { number: "12887", under: "27" };
+      await link();
+      await sync(now);
+      const user = (await run("INSERT INTO users (password_hash, ref_code, created_at) VALUES ('x', 'REPRO001', 1)")).lastId;
+      const bill = (await run("INSERT INTO bills (code, user_id, round_id, total_stake, created_at) VALUES ('REPRO001', ?, ?, 200, 1)", user, round)).lastId;
+      await run("INSERT INTO bill_items (bill_id, round_id, bet_type, number, stake, segments, rate100, potential) VALUES (?, ?, 'top2', '27', 100, '[]', 9500, 95000), (?, ?, 'bottom2', '27', 100, '[]', 9500, 95000)", bill, round, bill, round);
+      await approveMode();
+      expect(await publishFetched(now)).toBe(1);
+      expect(await q1("SELECT approved_at FROM payout_holds WHERE round_id = ?", round)).toEqual({ approved_at: null });
+      expect((await listHeld()).map((h) => h.preview.winners)).toEqual([1]);
+      expect(await releaseEmptyHolds(now + 60_000)).toBe(0);
+      expect(await billStatus(bill)).toBe("pending");
+    });
+
     test("pays at once as before while approval is off", async () => {
       await link();
       await sync(now);
