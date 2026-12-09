@@ -19,6 +19,7 @@ export const reports: typeof th = {
     finance: { title: "Deposits and withdrawals", description: "Every deposit and withdrawal in this period, its status, and who reviewed it" },
     promotions: { title: "Promotions and vouchers", description: "How many members took each promotion and voucher, and the bonus paid" },
     rewards: { title: "Cashback and referrals", description: "What members earned and claimed, and the top-earning referrers" },
+    weeklycashback: { title: "Weekly cashback", description: "Each member's net loss and cashback for each week (paid after the week ends)" },
     adjustments: { title: "Staff balance adjustments", description: "Every time staff added or deducted member money, with the reason" },
     staff: { title: "Staff activity", description: "How many actions each staff member took, and their login history" },
   },
@@ -147,6 +148,17 @@ export const reports: typeof th = {
       affClaim: "Referral earnings transferred",
     },
     topReferrers: "Top-earning referrers: {list}",
+  },
+  weeklycashback: {
+    cols: {
+      week: "Week (starts Monday)",
+      name: "Name",
+      phone: "Phone",
+      netLoss: "Net loss",
+      pct: "Rate",
+      amount: "Cashback",
+      at: "Paid at",
+    },
   },
   adjustments: {
     cols: {

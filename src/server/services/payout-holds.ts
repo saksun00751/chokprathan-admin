@@ -20,8 +20,7 @@ export interface HeldRound {
   preview: PayoutPreview;
 }
 
-/** Rounds waiting for their payout to be approved (held before `before`, if given), oldest first, with what each would pay. */
-export async function listHeld(opts: { before?: number; limit?: number } = {}): Promise<HeldRound[]> {
+async function openHolds(opts: { before?: number; limit?: number }): Promise<HeldRound[]> {
   const rows = await q<RoundRow & { held_at: number }>(
     `SELECT r.*, h.held_at FROM rounds r JOIN payout_holds h ON h.round_id = r.id
      WHERE r.status = 'resulted' AND ${payoutHeldSql("r")} AND h.held_at < ? ORDER BY h.held_at LIMIT ?`,
@@ -34,6 +33,39 @@ export async function listHeld(opts: { before?: number; limit?: number } = {}): 
       return result ? [previewPayout(row.id, result).then((preview) => ({ row, heldAt: held_at, result, preview }))] : [];
     }),
   );
+}
+
+/**
+ * Rounds waiting for their payout to be approved (held before `before`, if given), oldest first, with
+ * what each would pay. A round nobody wins has nothing to approve: it is not listed (see `releaseEmptyHolds`).
+ */
+export async function listHeld(opts: { before?: number; limit?: number } = {}): Promise<HeldRound[]> {
+  return (await openHolds(opts)).filter((h) => h.preview.winners > 0);
+}
+
+/**
+ * Close the open holds that have no winning bill: results held before only rounds someone wins were
+ * held, and bills may have been cancelled since. There is nothing to pay, so the system approves them
+ * (no person) and the bills are closed as lost. Returns how many were released.
+ */
+export async function releaseEmptyHolds(now = Date.now()): Promise<number> {
+  const empty = (await openHolds({ limit: 200 })).filter((h) => h.preview.winners === 0);
+  let released = 0;
+  for (const h of empty) {
+    const id = h.row.id;
+    const done = await tx(async () => {
+      const locked = await lockHeld(id, await errorsT());
+      if (!locked.ok) return false;
+      await run("UPDATE payout_holds SET approved_at = ? WHERE round_id = ?", now, id);
+      await audit(null, "round.payout.release", `round:${id}`, { result: h.result, reason: "no winners" }, now, null);
+      return true;
+    });
+    if (!done) continue;
+    invalidateRoundViews(id);
+    await payRound(id, now);
+    released++;
+  }
+  return released;
 }
 
 /** Lock the round and its open hold, or say why it cannot be acted on. Inside a transaction. */

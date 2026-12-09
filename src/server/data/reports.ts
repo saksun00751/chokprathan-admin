@@ -37,7 +37,7 @@ export interface ReportTable {
 }
 
 /** Report ids in menu order; titles, descriptions, and column names live in the admin dictionary (admin.reports). */
-export const REPORTS = ["daily", "lottos", "rounds", "bettypes", "players", "registrations", "finance", "promotions", "rewards", "adjustments", "staff"] as const;
+export const REPORTS = ["daily", "lottos", "rounds", "bettypes", "players", "registrations", "finance", "promotions", "rewards", "weeklycashback", "adjustments", "staff"] as const;
 
 export type ReportId = (typeof REPORTS)[number];
 export const isReportId = (v: unknown): v is ReportId => (REPORTS as readonly string[]).includes(v as string);
@@ -356,6 +356,17 @@ async function promotions(r: DateRange, R: ReportsDict): Promise<ReportTable> {
   };
 }
 
+/** The weekly cashback table may not exist yet (grant or migration still to come): an empty report, not an error. */
+async function orMissingTable<T>(read: () => Promise<T[]>): Promise<T[]> {
+  try {
+    return await read();
+  } catch (e) {
+    const code = (e as { errno?: number }).errno;
+    if (code === 1146 || code === 1142) return [];
+    throw e;
+  }
+}
+
 const REWARD_WALLETS = ["cashback", "affiliate"] as const;
 
 async function rewards(r: DateRange, s: RangeStats, R: ReportsDict): Promise<ReportTable> {
@@ -384,6 +395,41 @@ async function rewards(r: DateRange, s: RangeStats, R: ReportsDict): Promise<Rep
       };
     }),
     note: top.length ? fmt(R.rewards.topReferrers, { list: topLine }) : undefined,
+  };
+}
+
+async function weeklyCashback(r: DateRange, viewer: Employee, R: ReportsDict): Promise<ReportTable> {
+  const c = R.weeklycashback.cols;
+  const rows = await orMissingTable(() =>
+    q<{ created_at: number; week_key: string; net_loss: number; bp: number; amount: number; name: string | null; phone: string | null }>(
+      `SELECT w.created_at, w.week_key, w.net_loss, w.bp, w.amount, u.name, u.phone
+       FROM cashback_weekly w JOIN users u ON u.id = w.user_id
+       WHERE w.created_at >= ? AND w.created_at < ? ORDER BY w.week_key DESC, w.amount DESC, w.user_id LIMIT ${MAX_ROWS + 1}`,
+      r.startMs,
+      r.endMs,
+    ),
+  );
+  const full = can(viewer, "members.contact");
+  return {
+    columns: [
+      { key: "week", label: c.week, kind: "text" },
+      { key: "name", label: c.name, kind: "text" },
+      { key: "phone", label: c.phone, kind: "text" },
+      { key: "netLoss", label: c.netLoss, kind: "baht", total: true },
+      { key: "pct", label: c.pct, kind: "text" },
+      { key: "amount", label: c.amount, kind: "baht", total: true },
+      { key: "at", label: c.at, kind: "datetime" },
+    ],
+    rows: rows.slice(0, MAX_ROWS).map((x) => ({
+      week: x.week_key,
+      name: x.name ?? "-",
+      phone: full ? x.phone : maskPhone(x.phone),
+      netLoss: Number(x.net_loss),
+      pct: `${Number(x.bp) / 100}%`,
+      amount: Number(x.amount),
+      at: x.created_at,
+    })),
+    truncated: rows.length > MAX_ROWS,
   };
 }
 
@@ -515,6 +561,8 @@ export async function getReport(id: ReportId, input: { period?: string; from?: s
         return promotions(range, R);
       case "rewards":
         return rewards(range, await stats(), R);
+      case "weeklycashback":
+        return weeklyCashback(range, viewer, R);
       case "adjustments":
         return adjustments(range, viewer, R);
       case "staff":

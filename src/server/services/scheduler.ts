@@ -11,6 +11,8 @@ import { settlePendingGuesses } from "./activities";
 import { rollupStats } from "@/server/stats/rollup";
 import { syncIfDue } from "./game-sync";
 import { publishFetched, syncResultsLocked } from "./lotto-sync";
+import { releaseEmptyHolds } from "./payout-holds";
+import { orWithoutHolds } from "./payout-hold-check";
 import { sendResultAlertsLocked } from "./result-alerts";
 import { sealAudit, verifyAudit } from "./audit";
 
@@ -71,6 +73,7 @@ export async function tick(now = Date.now()) {
       }
       await job("auto results", () => autoResults(now));
       await job("api results", () => publishFetched(now));
+      await job("empty payout holds", () => orWithoutHolds(() => releaseEmptyHolds(now), async () => 0));
       await job("settlement", () => resumeSettlements(now));
       await job("guess settlement", () => settlePendingGuesses(now));
       await job("weekly cashback", () => payWeeklyCashback(now));

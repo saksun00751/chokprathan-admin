@@ -4,7 +4,7 @@ import { invalidate } from "@/server/cache";
 import { q, q1, run } from "@/server/db";
 import { hasTestDb, resetDb } from "@/test/db";
 import { setSetting } from "./settings";
-import { approvePayout, listHeld, withdrawHeldResult } from "./payout-holds";
+import { approvePayout, listHeld, releaseEmptyHolds, withdrawHeldResult } from "./payout-holds";
 import { submitResult } from "./results";
 import { resumeSettlements } from "./rounds";
 import { settlePending } from "./settlement";
@@ -363,6 +363,25 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
       expect(await publishFetched(now)).toBe(1);
       expect(await billStatus(bill)).toBe("lost");
       expect(await listHeld()).toEqual([]);
+    });
+
+    test("an old hold nobody wins is not listed, and the system releases it and closes the bills", async () => {
+      await link();
+      await sync(now);
+      const user = (await run("INSERT INTO users (password_hash, ref_code, created_at) VALUES ('x', 'APPR0006', 1)")).lastId;
+      const bill = (await run("INSERT INTO bills (code, user_id, round_id, total_stake, created_at) VALUES ('APPR0006', ?, ?, 1000, 1)", user, round)).lastId;
+      await run("INSERT INTO bill_items (bill_id, round_id, bet_type, number, stake, segments, rate100, potential) VALUES (?, ?, 'top2', '99', 10, '[]', 9500, 95000)", bill, round);
+      await approveMode();
+      expect(await publishFetched(now)).toBe(1);
+      // What the system used to do: hold every API result, winners or not.
+      await run("INSERT INTO payout_holds (round_id, held_at) VALUES (?, ?)", round, now);
+      await run("UPDATE bills SET status = 'pending' WHERE id = ?", bill);
+      await run("UPDATE bill_items SET status = 'pending' WHERE bill_id = ?", bill);
+      await run("UPDATE rounds SET settled_at = NULL WHERE id = ?", round);
+      expect(await listHeld()).toEqual([]);
+      expect(await releaseEmptyHolds(now + 60_000)).toBe(1);
+      expect(await billStatus(bill)).toBe("lost");
+      expect(await releaseEmptyHolds(now + 120_000)).toBe(0);
     });
 
     test("pays at once as before while approval is off", async () => {
