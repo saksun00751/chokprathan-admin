@@ -17,7 +17,7 @@ const active = (raw: string | null, href: string) => {
 export interface NavState {
   /** hrefs this staff member may open */
   allowed: string[];
-  badges: { finance: number; results: number };
+  badges: { finance: number; results: number; approvals: number };
 }
 
 export function AdminNav({ pathname, state }: { pathname: string | null; state: NavState | null }) {

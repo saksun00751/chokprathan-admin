@@ -72,6 +72,43 @@ export interface AdminRoundRow {
   result: string | null;
 }
 
+/** Results recorded from the API whose payout waits for a person: the payout approvals page. */
+export async function getPayoutApprovals() {
+  const { lang, t } = await getI18n();
+  await requireEmployee("rounds.result");
+  await io();
+  const configured = lottoApiConfigured();
+  const [heldList, lottos] = await Promise.all([configured ? orWithoutHolds(() => listHeld(), async () => []) : [], listLottos({ includeDisabled: true })]);
+  const byId = new Map(lottos.map((l) => [l.id, l]));
+  const api = new Map((heldList.length ? await fetchedFor(heldList.map((h) => h.row.id)) : []).map((f) => [f.round_id, toFetched(f)]));
+  return {
+    serverNow: Date.now(),
+    autoPay: await getSetting("autoPay"),
+    rows: heldList.flatMap((h) => {
+      const r = toRound(h.row);
+      const lotto = byId.get(r.lottoId);
+      if (!lotto) return [];
+      return [
+        {
+          id: r.id,
+          lotto: lottoName(lotto, lang, t),
+          shortName: lottoShort(lotto, lang, t),
+          flag: lotto.flag,
+          format: lotto.format as ResultFormat,
+          label: roundName(r, lang, t),
+          result: h.result,
+          heldAt: h.heldAt,
+          bills: h.preview.bills,
+          winners: h.preview.winners,
+          /** satang */
+          payout: h.preview.payout,
+          api: api.get(r.id) ?? null,
+        },
+      ];
+    }),
+  };
+}
+
 export async function getAdminRounds({ day: dayParam, lottoId, phase }: { day?: string; lottoId?: number; phase?: RoundPhase | "all" }) {
   const { lang, t } = await getI18n();
   await requireEmployee("rounds.view");
@@ -148,46 +185,18 @@ export async function getAwaitingResults() {
     ? await Promise.all([fetchedFor(rows.map((r) => r.id)), getSyncStatus(), changedResulted(now), heldRounds(), getSetting("autoPay")])
     : [[], null, [], new Map<number, number>(), null];
   const byRound = new Map(fetched.map((f) => [f.round_id, toFetched(f)]));
-  // Results recorded from the API whose payout waits for staff, and rounds whose API result staff withdrew.
-  const [heldList, withdrawn] = configured
-    ? await Promise.all([
-        orWithoutHolds(() => listHeld(), async () => []),
-        rows.length
-          ? orWithoutHolds(
-              async () =>
-                new Set(
-                  (await q<{ round_id: number }>(`SELECT round_id FROM payout_holds WHERE withdrawn_at IS NOT NULL AND round_id IN (${rows.map(() => "?").join(",")})`, ...rows.map((r) => r.id))).map(
-                    (w) => w.round_id,
-                  ),
-                ),
-              async () => new Set<number>(),
-            )
-          : new Set<number>(),
-      ])
-    : [[], new Set<number>()];
-  const heldApi = new Map((heldList.length ? await fetchedFor(heldList.map((h) => h.row.id)) : []).map((f) => [f.round_id, toFetched(f)]));
-  const approvals = heldList.flatMap((h) => {
-    const r = toRound(h.row);
-    const lotto = byId.get(r.lottoId);
-    if (!lotto) return [];
-    return [
-      {
-        id: r.id,
-        lotto: lottoName(lotto, lang, t),
-        shortName: lottoShort(lotto, lang, t),
-        flag: lotto.flag,
-        format: lotto.format as ResultFormat,
-        label: roundName(r, lang, t),
-        result: h.result,
-        heldAt: h.heldAt,
-        bills: h.preview.bills,
-        winners: h.preview.winners,
-        /** satang */
-        payout: h.preview.payout,
-        api: heldApi.get(r.id) ?? null,
-      },
-    ];
-  });
+  // Rounds whose API result staff withdrew before approving its payout: typed by hand now.
+  const withdrawn = configured && rows.length
+    ? await orWithoutHolds(
+        async () =>
+          new Set(
+            (await q<{ round_id: number }>(`SELECT round_id FROM payout_holds WHERE withdrawn_at IS NOT NULL AND round_id IN (${rows.map(() => "?").join(",")})`, ...rows.map((r) => r.id))).map(
+              (w) => w.round_id,
+            ),
+          ),
+        async () => new Set<number>(),
+      )
+    : new Set<number>();
   const changedRounds = await Promise.all(
     changed.map(async (c) => {
       const round = await getRound(c.round_id);
@@ -226,8 +235,6 @@ export async function getAwaitingResults() {
     serverNow: now,
     groups,
     rounds: rows.flatMap((row) => view(row) ?? []),
-    /** results recorded from the API, waiting for staff to approve their payout */
-    approvals,
     /** null while the result API is not configured */
     sync: configured ? { lastOk: status?.last_ok_at ?? null, lastError: status?.last_error ?? null, changed: changedRounds.flatMap((c) => c ?? []) } : null,
     /** null while the result API is not configured */

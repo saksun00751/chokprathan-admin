@@ -14,6 +14,7 @@ export const shell: typeof th = {
     reports: "ລາຍງານ",
     rounds: "ງວດ ແລະ ຍອດແທງ",
     results: "ປ້ອນຜົນລາງວັນ",
+    payoutApprovals: "ອະນຸມັດຈ່າຍລາງວັນ",
     whatsNew: "ມີຫຍັງໃໝ່",
     transactions: "ລາຍການເດີນບັນຊີ",
     exposure: "ຍອດແທງລາຍເລກ",

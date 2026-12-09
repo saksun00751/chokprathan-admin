@@ -326,6 +326,7 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     test("keeps comparing a held result with the API, however long it waits", async () => {
       await link();
       await sync(now);
+      await addBill("APPR0006");
       await approveMode();
       expect(await publishFetched(now)).toBe(1);
       calls = [];
@@ -349,6 +350,19 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
       } finally {
         await run("RENAME TABLE payout_holds_gone TO payout_holds");
       }
+    });
+
+    test("a round nobody wins is closed at once, with nothing to approve", async () => {
+      await link();
+      await sync(now);
+      // "89025" pays top two 25, not 99.
+      const user = (await run("INSERT INTO users (password_hash, ref_code, created_at) VALUES ('x', 'APPR0005', 1)")).lastId;
+      const bill = (await run("INSERT INTO bills (code, user_id, round_id, total_stake, created_at) VALUES ('APPR0005', ?, ?, 1000, 1)", user, round)).lastId;
+      await run("INSERT INTO bill_items (bill_id, round_id, bet_type, number, stake, segments, rate100, potential) VALUES (?, ?, 'top2', '99', 10, '[]', 9500, 95000)", bill, round);
+      await approveMode();
+      expect(await publishFetched(now)).toBe(1);
+      expect(await billStatus(bill)).toBe("lost");
+      expect(await listHeld()).toEqual([]);
     });
 
     test("pays at once as before while approval is off", async () => {

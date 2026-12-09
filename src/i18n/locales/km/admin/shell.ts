@@ -14,6 +14,7 @@ export const shell: typeof th = {
     reports: "របាយការណ៍",
     rounds: "វគ្គ និងការចាក់",
     results: "បញ្ចូលលទ្ធផល",
+    payoutApprovals: "អនុម័តការបង់ប្រាក់រង្វាន់",
     whatsNew: "មានអ្វីថ្មី",
     transactions: "ប្រតិបត្តិការ",
     exposure: "លេខប្រឈមហានិភ័យ",

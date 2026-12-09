@@ -13,6 +13,7 @@ export const shell = {
     reports: "รายงาน",
     rounds: "งวดและยอดแทง",
     results: "กรอกผลรางวัล",
+    payoutApprovals: "อนุมัติจ่ายรางวัล",
     whatsNew: "มีอะไรใหม่",
     transactions: "รายการเดินบัญชี",
     exposure: "ยอดแทงรายเลข",

@@ -48,7 +48,7 @@ async function navState(): Promise<NavState | null> {
   if (!viewer) return null;
   await io();
   // Until the password is changed (or 2-step sign-in set up, when required) only the security page opens.
-  if (viewer.mustChangePassword || (await needsTotpSetup(viewer))) return { allowed: ["/security"], badges: { finance: 0, results: 0 } };
+  if (viewer.mustChangePassword || (await needsTotpSetup(viewer))) return { allowed: ["/security"], badges: { finance: 0, results: 0, approvals: 0 } };
   const allowed = NAV_GROUPS.flatMap((g) => g.items)
     .filter((i) => (!i.ownerOnly || viewer.isOwner) && (i.need === null || can(viewer, i.need) || (i.also?.some((p) => can(viewer, p)) ?? false)))
     .map((i) => i.href);
@@ -57,21 +57,22 @@ async function navState(): Promise<NavState | null> {
   // The results badge: closed rounds a person must act on, by the same rule as the page (the API's own
   // rounds are left out while it may still answer). 'pending_confirm' is left by the old two-person check.
   const needs = wantResults ? await needsSql(Date.now()) : null;
-  // Results recorded from the API whose payout waits for staff approval are work on the same page.
-  const toApprove = needs?.holds ? ` + (SELECT COUNT(*) FROM rounds r WHERE r.status = 'resulted' AND ${payoutHeldSql("r")})` : "";
+  // Results recorded from the API whose payout waits for staff approval have a page of their own.
+  const toApprove = needs?.holds ? `(SELECT COUNT(*) FROM rounds r WHERE r.status = 'resulted' AND ${payoutHeldSql("r")})` : "0";
   const toType = needs
-    ? `(SELECT COUNT(*) FROM rounds r JOIN lottos l ON l.id = r.lotto_id WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND NOT ${SELF_DRAWN_SQL} AND ${needs.sql} <> 'waiting')${toApprove}`
+    ? `(SELECT COUNT(*) FROM rounds r JOIN lottos l ON l.id = r.lotto_id WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND NOT ${SELF_DRAWN_SQL} AND ${needs.sql} <> 'waiting')`
     : "0";
   const counts =
     wantFinance || wantResults
-      ? await q1<{ f: number; r: number }>(
+      ? await q1<{ f: number; r: number; a: number }>(
           `SELECT
              ${wantFinance ? "(SELECT COUNT(*) FROM deposits WHERE status = 'pending') + (SELECT COUNT(*) FROM withdrawals WHERE status = 'pending')" : "0"} AS f,
-             ${toType} AS r`,
+             ${toType} AS r,
+             ${toApprove} AS a`,
           ...(needs ? [Date.now(), ...needs.params] : []),
         )
       : undefined;
-  return { allowed, badges: { finance: counts?.f ?? 0, results: counts?.r ?? 0 } };
+  return { allowed, badges: { finance: counts?.f ?? 0, results: counts?.r ?? 0, approvals: counts?.a ?? 0 } };
 }
 
 async function LiveNav() {

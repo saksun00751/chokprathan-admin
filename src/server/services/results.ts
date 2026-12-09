@@ -104,6 +104,10 @@ export const submitApiResult = (roundId: number, input: ResultInput, slug: strin
 async function recordResult(roundId: number, input: ResultInput, actorId: number | null, apiSlug: string | null, now: number, hold = false): Promise<{ ok: true } | Refusal> {
   const p = await prepare(roundId, input);
   if (!p.ok) return p.refusal;
+  // Only the API's answer can wait for approval (staff typing a result is itself the confirmation), and
+  // only when someone wins: with no winning bill there is nothing to pay, so the bills are closed at once.
+  // The round is closed, so its bills cannot change before the lock below.
+  const holdIt = hold && apiSlug !== null && (await previewPayout(roundId, p.result)).winners > 0;
   const outcome = await tx(async (): Promise<{ ok: true } | Refusal> => {
     // The round lock first: of two submissions only one still finds it without a result.
     const locked = await q1<RoundRow>("SELECT * FROM rounds WHERE id = ? FOR UPDATE", roundId);
@@ -124,8 +128,7 @@ async function recordResult(roundId: number, input: ResultInput, actorId: number
       now,
     );
     await run("UPDATE rounds SET status = 'resulted', result = ?, resulted_at = ?, resulted_by = ? WHERE id = ?", json.str(p.result), now, actorId, roundId);
-    // Staff typing a result is itself the confirmation: only the API's answer can wait for one.
-    if (hold && apiSlug !== null)
+    if (holdIt)
       await run(
         `INSERT INTO payout_holds (round_id, held_at) VALUES (?, ?)
          ON DUPLICATE KEY UPDATE held_at = VALUES(held_at), approved_by = NULL, approved_at = NULL, withdrawn_by = NULL, withdrawn_at = NULL`,
@@ -133,12 +136,12 @@ async function recordResult(roundId: number, input: ResultInput, actorId: number
         now,
       );
     if (apiSlug === null) await audit(actorId, "round.result", `round:${roundId}`, p.result, now);
-    else await audit(null, "round.result.api", `round:${roundId}`, { result: p.result, slug: apiSlug, ...(hold ? { held: true } : {}) }, now);
+    else await audit(null, "round.result.api", `round:${roundId}`, { result: p.result, slug: apiSlug, ...(holdIt ? { held: true } : {}) }, now);
     return { ok: true };
   });
   if (!outcome.ok) return outcome;
   invalidateRoundViews(roundId);
   // Held: settlement would refuse anyway, so leave it to the approval.
-  if (!(hold && apiSlug !== null)) await payRound(roundId, now);
+  if (!holdIt) await payRound(roundId, now);
   return outcome;
 }

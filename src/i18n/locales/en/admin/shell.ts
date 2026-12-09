@@ -14,6 +14,7 @@ export const shell: typeof th = {
     reports: "Reports",
     rounds: "Draws & stakes",
     results: "Enter results",
+    payoutApprovals: "Payout approvals",
     whatsNew: "What's new",
     transactions: "Transactions",
     exposure: "Numbers at risk",

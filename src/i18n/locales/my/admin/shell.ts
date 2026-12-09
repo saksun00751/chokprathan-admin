@@ -14,6 +14,7 @@ export const shell: typeof th = {
     reports: "အစီရင်ခံစာ",
     rounds: "ထီကြိမ်နှင့် ထိုးကြေး",
     results: "ရလဒ်ထည့်ရန်",
+    payoutApprovals: "ဆုငွေချေရန် အတည်ပြု",
     whatsNew: "အသစ်များ",
     transactions: "ငွေစာရင်းလှုပ်ရှားမှု",
     exposure: "အန္တရာယ်ရှိ နံပါတ်များ",

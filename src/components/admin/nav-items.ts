@@ -1,6 +1,7 @@
 /** Back-office menu data. Plain module so the server can read it to filter by permission. */
 import {
   AppWindow,
+  BadgeCheck,
   Ban,
   Banknote,
   BarChart3,
@@ -38,6 +39,7 @@ type ItemKey =
   | "reports"
   | "rounds"
   | "results"
+  | "payoutApprovals"
   | "resultHistory"
   | "bills"
   | "risk"
@@ -64,7 +66,7 @@ type ItemKey =
   | "staff"
   | "audit";
 /** `also`: other permissions that each open the item on their own. */
-export type Item = { href: string; key: ItemKey; icon: LucideIcon; need: Permission | null; also?: Permission[]; ownerOnly?: boolean; badge?: "finance" | "results" };
+export type Item = { href: string; key: ItemKey; icon: LucideIcon; need: Permission | null; also?: Permission[]; ownerOnly?: boolean; badge?: "finance" | "results" | "approvals" };
 
 /** The back-office menu; labels come from the admin dictionary. `need: null` items are open to every staff member; `ownerOnly` items only to owners. */
 export const NAV_GROUPS: { key: "overview" | "finance" | "lotto" | "lottoSettings" | "games" | "members" | "marketing" | "system"; items: Item[] }[] = [
@@ -88,6 +90,7 @@ export const NAV_GROUPS: { key: "overview" | "finance" | "lotto" | "lottoSetting
     items: [
       { href: "/rounds", key: "rounds", icon: CalendarClock, need: "rounds.view" },
       { href: "/results", key: "results", icon: ClipboardCheck, need: "rounds.result", badge: "results" },
+      { href: "/payout-approvals", key: "payoutApprovals", icon: BadgeCheck, need: "rounds.result", badge: "approvals" },
       { href: "/result-history", key: "resultHistory", icon: History, need: "rounds.view" },
       // Names and phone numbers: the same permission as the member pages.
       { href: "/bills", key: "bills", icon: ReceiptText, need: "members.view" },

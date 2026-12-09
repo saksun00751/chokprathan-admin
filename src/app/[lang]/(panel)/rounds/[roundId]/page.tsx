@@ -107,7 +107,7 @@ async function RoundBody({ params }: Pick<PageProps<"/[lang]/rounds/[roundId]">,
                 {data.payoutHeld && (
                   <p role="status" className="mt-3 text-sm font-medium text-ink">
                     {t.admin.ops.results.approval.roundNote}{" "}
-                    <Link href="/results" className="text-brand underline">
+                    <Link href="/payout-approvals" className="text-brand underline">
                       {t.admin.ops.results.approval.roundLink}
                     </Link>
                   </p>
