@@ -70,6 +70,8 @@ export interface AdminRoundRow {
   bills: number;
   stake: number;
   result: string | null;
+  /** Who entered the result; null when there is none yet or the system did it (API or random draw). */
+  staff: string | null;
 }
 
 /** Results recorded from the API whose payout waits for a person: the payout approvals page. */
@@ -116,11 +118,11 @@ export async function getAdminRounds({ day: dayParam, lottoId, phase }: { day?: 
   const now = Date.now();
   const day = dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) ? dayParam : dayKey(now);
   const [rows, lottos] = await Promise.all([
-    q<RoundRow & { bills: number; stake: number | null }>(
-      `SELECT r.*,
+    q<RoundRow & { bills: number; stake: number | null; staff: string | null }>(
+      `SELECT r.*, e.name AS staff,
               (SELECT COUNT(*) FROM bills b WHERE b.round_id = r.id AND b.status != 'cancelled') AS bills,
               (SELECT SUM(total_stake) FROM bills b WHERE b.round_id = r.id AND b.status IN ('pending','won','lost')) AS stake
-       FROM rounds r WHERE r.day_key = ? ${lottoId ? "AND r.lotto_id = ?" : ""} ORDER BY r.closes_at DESC LIMIT 400`,
+       FROM rounds r LEFT JOIN employees e ON e.id = r.resulted_by WHERE r.day_key = ? ${lottoId ? "AND r.lotto_id = ?" : ""} ORDER BY r.closes_at DESC LIMIT 400`,
       ...(lottoId ? [day, lottoId] : [day]),
     ),
     listLottos({ includeDisabled: true }),
@@ -145,6 +147,7 @@ export async function getAdminRounds({ day: dayParam, lottoId, phase }: { day?: 
         bills: row.bills,
         stake: row.stake ?? 0,
         result: res ? `${res.first6 ?? res.top4 ?? res.top3} / ${res.bottom2}` : null,
+        staff: row.staff,
       },
     ];
   });

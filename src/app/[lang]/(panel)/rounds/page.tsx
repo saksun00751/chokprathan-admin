@@ -79,7 +79,7 @@ async function RoundsBody({ searchParams }: Pick<PageProps<"/[lang]/rounds">, "s
         </span>
       </form>
 
-      <Table minWidth={760}>
+      <Table minWidth={860}>
         <thead>
           <tr>
             <Th>{ro.draw}</Th>
@@ -88,6 +88,7 @@ async function RoundsBody({ searchParams }: Pick<PageProps<"/[lang]/rounds">, "s
             <Th align="right">{ro.bills}</Th>
             <Th align="right">{ro.stake}</Th>
             <Th align="right">{ro.result}</Th>
+            <Th>{ro.by}</Th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -112,6 +113,7 @@ async function RoundsBody({ searchParams }: Pick<PageProps<"/[lang]/rounds">, "s
               <Td align="right" className="tnum font-semibold tracking-[0.06em]">
                 {r.result ?? "-"}
               </Td>
+              <Td className="text-ink-2">{r.result === null ? "-" : (r.staff ?? ro.system)}</Td>
             </tr>
           ))}
           {rounds.length === 0 && (

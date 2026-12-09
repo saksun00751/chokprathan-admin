@@ -191,6 +191,7 @@ export const ops: typeof th = {
       recheckDay: "Rounds the system paid are compared with the API for 24 hours (every minute for the first 3, then every 15 minutes). A correction is flagged and sent to LINE",
       payoutApproval: "New payout approvals page and mode: record results from the API and let staff approve the payout. Members see the result at once; winnings are paid when approved, and a wrong result can be withdrawn before any money moves. Turn it on under Result API links",
       payoutNoWinners: "A round nobody wins no longer waits on the payout approvals page: its bills are closed automatically, and older empty ones are cleared",
+      roundsEnteredBy: "The draws list shows who entered each result, or System when it came from the API or a random draw",
       roundsNewestFirst: "Rounds and results are sorted by closing time, newest first",
       apiWaitingOpen: "On the result entry page, rounds waiting for the API are now shown open instead of folded",
       billDrawTime: "The bills list shows each round's draw time under the lottery name",
@@ -298,6 +299,8 @@ export const ops: typeof th = {
     bills: "Bills",
     stake: "Turnover",
     result: "Result",
+    by: "Entered by",
+    system: "System",
     none: "No draws match these filters",
   },
   round: {

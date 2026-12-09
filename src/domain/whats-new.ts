@@ -25,7 +25,7 @@ export type WhatsNewKey =
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
   | "memberHomeTidy" | "memberCheckinCards"
-  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl" | "lineAlerts" | "recheckDay" | "payoutApproval" | "payoutNoWinners" | "roundsNewestFirst" | "apiWaitingOpen" | "billDrawTime" | "roundResultHistory" | "weeklyCashback" | "weeklyCashbackReport";
+  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl" | "lineAlerts" | "recheckDay" | "payoutApproval" | "payoutNoWinners" | "roundsEnteredBy" | "roundsNewestFirst" | "apiWaitingOpen" | "billDrawTime" | "roundResultHistory" | "weeklyCashback" | "weeklyCashbackReport";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
