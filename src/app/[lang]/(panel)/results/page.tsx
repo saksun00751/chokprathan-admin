@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ApiSyncBar } from "@/components/admin/api-sync-bar";
 import { ApiWaiting } from "@/components/admin/api-waiting";
 import { BulkResults } from "@/components/admin/bulk-results";
+import { PayoutApprovals } from "@/components/admin/payout-approvals";
 import { LATE_AFTER_MS } from "@/server/services/result-queue";
 import { Card, EmptyState, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { fmt } from "@/i18n/format";
@@ -25,7 +26,7 @@ export default async function ResultsPage() {
 }
 
 async function Body() {
-  const [{ rounds, groups, sync, autoPay }, { t }] = await Promise.all([getAwaitingResults(), getI18n()]);
+  const [{ rounds, groups, sync, autoPay, approvals }, { t }] = await Promise.all([getAwaitingResults(), getI18n()]);
   // Rounds the API may still answer are only listed, folded: the work is the rest.
   const work = rounds.flatMap((r) => (r.needs === "waiting" ? [] : [{ ...r, needs: r.needs }]));
   const waiting = rounds.flatMap((r) =>
@@ -42,6 +43,7 @@ async function Body() {
           </Link>
         </p>
       )}
+      <PayoutApprovals rows={approvals} />
       {work.length === 0 ? (
         <Card>
           <EmptyState icon={<CheckCircle2 className="size-6" aria-hidden="true" />} title={t.admin.ops.results.emptyTitle} description={t.admin.ops.results.emptyBody} />

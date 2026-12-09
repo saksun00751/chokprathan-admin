@@ -1,4 +1,6 @@
 import "server-only";
+import { orWithoutHolds } from "./payout-hold-check";
+import { payoutHeldSql } from "@/domain/payout-hold";
 import { scheduledClose } from "@/i18n/labels";
 import { settleGuesses } from "./activities";
 import { errorsT, serverI18n } from "@/i18n/server";
@@ -435,11 +437,14 @@ export async function autoResults(now: number, limit = 200): Promise<number> {
 
 /** Finish paying or refunding rounds whose settlement was interrupted. One failing round does not stop the others. */
 export async function resumeSettlements(now: number): Promise<number> {
-  const open = await q<{ id: number }>(
-    `SELECT r.id FROM rounds r WHERE r.status IN ('resulted','cancelled') AND r.settled_at IS NULL
-       AND NOT EXISTS (SELECT 1 FROM settlement_runs s WHERE s.round_id = r.id AND s.status = 'mismatch')
-     ORDER BY r.resulted_at LIMIT 20`,
-  );
+  const due = (held: string) =>
+    q<{ id: number }>(
+      `SELECT r.id FROM rounds r WHERE r.status IN ('resulted','cancelled') AND r.settled_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM settlement_runs s WHERE s.round_id = r.id AND s.status = 'mismatch')${held}
+       ORDER BY r.resulted_at LIMIT 20`,
+    );
+  // A payout waiting for approval would otherwise take one of the 20 places on every tick.
+  const open = await orWithoutHolds(() => due(` AND NOT ${payoutHeldSql("r")}`), () => due(""));
   let settled = 0;
   for (const r of open) {
     try {

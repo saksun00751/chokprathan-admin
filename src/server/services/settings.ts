@@ -24,8 +24,11 @@ const DEFAULTS = {
   activities: DEFAULT_ACTIVITIES,
   theme: { id: DEFAULT_THEME as ThemeId },
   install: { mode: null as "production" | "staging" | null, at: 0 },
-  /** Results paid from the result API with nobody in between. maxBaht 0: no ceiling. */
-  autoPay: { enabled: true, maxBaht: 0 },
+  /**
+   * Results from the result API. enabled: the system records them. approve: it records them but every
+   * payout waits for staff to approve it (the ceiling is then not used). maxBaht 0: no ceiling.
+   */
+  autoPay: { enabled: true, maxBaht: 0, approve: false },
 };
 
 export type SettingKey = keyof typeof DEFAULTS;

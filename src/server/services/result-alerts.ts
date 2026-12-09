@@ -1,18 +1,22 @@
 import "server-only";
 /**
  * Alerts about automatic results, pushed to LINE through the official Messaging API: a changed answer
- * after paying, a cancelled draw, a round held above the payout ceiling, and a fetch that keeps failing.
+ * after paying, a cancelled draw, a round held above the payout ceiling, a recorded result whose payout
+ * has waited too long for approval, and a fetch that keeps failing.
  * Not through the LINE connection on /line: that one only reads, and sending from it risks the account.
  */
+import { orWithoutHolds } from "./payout-hold-check";
 import { formatBaht } from "@/core/rules/money";
 import { compose, FETCH_DOWN_AFTER_MS, markSent, recipients, unsent, type Alert, type Sent } from "@/domain/result-alerts";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { loadDict, type Dict } from "@/i18n/dictionaries";
 import { fmt } from "@/i18n/format";
 import { lottoName, roundName } from "@/i18n/labels";
-import { q, q1, run, withLock } from "@/server/db";
 import { lottoApiConfigured } from "@/server/lotto-api";
+import { APPROVAL_LATE_MS } from "@/domain/payout-hold";
+import { q, q1, run, withLock } from "@/server/db";
 import { changedResulted, getSyncStatus, heldRounds } from "./lotto-sync";
+import { listHeld } from "./payout-holds";
 import { listLottos } from "./lottos";
 import { toRound, type RoundRow } from "./rounds";
 
@@ -74,7 +78,7 @@ async function pushAll(text: string, fetcher?: typeof fetch): Promise<{ delivere
 /** Everything that deserves a person's attention right now, worded for LINE. Reads only. */
 export async function collectAlerts(now: number, lang: Locale, t: Dict): Promise<Alert[]> {
   const a = t.admin.ops.lineAlerts;
-  const [changed, canceled, held, status] = await Promise.all([
+  const [changed, canceled, held, status, waiting] = await Promise.all([
     changedResulted(now),
     q<{ round_id: number }>(
       `SELECT f.round_id FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
@@ -83,8 +87,10 @@ export async function collectAlerts(now: number, lang: Locale, t: Dict): Promise
     ).catch(() => []),
     heldRounds(),
     getSyncStatus(),
+    orWithoutHolds(() => listHeld({ before: now - APPROVAL_LATE_MS + 1 }), async () => []),
   ]);
-  const ids = [...new Set([...changed.map((c) => c.round_id), ...canceled.map((c) => c.round_id), ...held.keys()])];
+  const late = waiting;
+  const ids = [...new Set([...changed.map((c) => c.round_id), ...canceled.map((c) => c.round_id), ...held.keys(), ...late.map((w) => w.row.id)])];
   const rounds = ids.length ? await q<RoundRow>(`SELECT * FROM rounds WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids) : [];
   const lottos = new Map((await listLottos({ includeDisabled: true })).map((l) => [l.id, l]));
   const named = new Map(
@@ -103,6 +109,12 @@ export async function collectAlerts(now: number, lang: Locale, t: Dict): Promise
       key: `held:${id}`,
       kind: "held" as const,
       line: fmt(a.held, { ...name(id), payout: formatBaht(payout, { decimals: "auto" }) }),
+    })),
+    // Once per hold: approving or withdrawing ends it, a new hold of the same round is a new time.
+    ...late.map((w) => ({
+      key: `awaiting:${w.row.id}:${w.heldAt}`,
+      kind: "awaiting" as const,
+      line: fmt(a.awaiting, { ...name(w.row.id), minutes: String(Math.round(APPROVAL_LATE_MS / 60_000)), payout: formatBaht(w.preview.payout, { decimals: "auto" }) }),
     })),
   ];
   // Only while it is still being tried: with nothing to fetch the last error stays, but nothing is failing.

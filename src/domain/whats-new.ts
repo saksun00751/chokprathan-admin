@@ -25,7 +25,7 @@ export type WhatsNewKey =
   | "memberCheckin" | "memberCheckinHome" | "checkinSettings" | "checkinDepositSwitch"
   | "memberShop" | "shopSettings" | "activitySaveEach"
   | "memberHomeTidy" | "memberCheckinCards"
-  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl" | "lineAlerts" | "recheckDay";
+  | "drawTimeHint" | "apiLink" | "apiResults" | "apiRefetchWhy" | "apiGov" | "apiAutoPay" | "govTwoBoxes" | "memberNoThrees" | "lottoLinksPage" | "laosApi" | "resultsQueue" | "historyApi" | "autoPayControl" | "lineAlerts" | "recheckDay" | "payoutApproval";
 
 export interface WhatsNewItem {
   key: WhatsNewKey;
@@ -43,6 +43,10 @@ export interface Release {
 
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
+  {
+    day: "2026-12-09",
+    items: [{ key: "payoutApproval", area: "admin", kind: "added", link: { href: "/lotto-links", need: "lottos.manage" } }],
+  },
   {
     day: "2026-12-08",
     items: [

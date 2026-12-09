@@ -185,10 +185,28 @@ export const MIGRATIONS: Migration[] = [
        WHERE type IN ('FLEX', 'RICH') AND text IS NULL AND raw IS NOT NULL`,
     ],
   },
+  {
+    // A result recorded from the result API whose payout waits for a person: approved (then paid), or
+    // withdrawn (the round goes back to be typed). A round without a row here is paid as usual.
+    version: 10,
+    name: "payout holds",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS payout_holds (
+        round_id INT NOT NULL PRIMARY KEY,
+        held_at BIGINT NOT NULL,
+        approved_by INT NULL,
+        approved_at BIGINT NULL,
+        withdrawn_by INT NULL,
+        withdrawn_at BIGINT NULL,
+        KEY payout_holds_open (approved_at, withdrawn_at)
+      ) ${T}`,
+    ],
+  },
 ];
 
 /** Every table this app creates, children first (tests truncate and drop in this order). */
 export const APP_TABLES = [
+  "payout_holds",
   "line_messages",
   "line_contacts",
   "line_session",

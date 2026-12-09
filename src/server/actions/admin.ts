@@ -52,6 +52,7 @@ import { applyConfigToRound, refreshRoundConfigs } from "@/server/services/round
 import { saveActivity } from "@/server/services/activity-settings";
 import { getSetting, getSettings, setSetting } from "@/server/services/settings";
 import { sendTestAlert } from "@/server/services/result-alerts";
+import { approvePayout, withdrawHeldResult } from "@/server/services/payout-holds";
 import { createStaff, deleteRole, deleteStaff, resetStaffPassword, resetStaffTotp, saveRole, updateStaff } from "@/server/services/employees";
 import { InsufficientFundsError, move } from "@/server/services/wallet";
 import { saveGameIcon } from "@/server/game-icons";
@@ -203,6 +204,49 @@ export async function closeRoundAction(roundId: number): Promise<ActionResult> {
   if (!isId(roundId)) return { ok: false, error: g.e.rounds.notFound };
   const r = await closeRoundNow(roundId, g.viewer.id);
   return r.ok ? done(g.e.admin.roundClosed) : { ok: false, error: r.error === "notFound" ? g.e.rounds.notFound : g.e.rounds.closeNotOpen };
+}
+
+/**
+ * Approve the payouts of results recorded from the API, each round on its own: one refused or failing
+ * round does not stop the others.
+ */
+export async function approvePayoutsAction(roundIds: number[]): Promise<ActionResult<{ approved: number; errors: { roundId: number; error: string }[] }>> {
+  const g = await gate("rounds.result");
+  if ("refusal" in g) return g.refusal;
+  if (!Array.isArray(roundIds) || roundIds.length === 0 || roundIds.length > BULK_RESULTS_MAX) return { ok: false, error: g.e.admin.pickRounds };
+  let approved = 0;
+  const errors: { roundId: number; error: string }[] = [];
+  for (const roundId of new Set(roundIds)) {
+    if (!isId(roundId)) continue;
+    try {
+      const r = await approvePayout(roundId, g.viewer.id, Date.now(), g.ip);
+      if (r.ok) approved++;
+      else errors.push({ roundId, error: r.error });
+    } catch (error) {
+      // Approved but interrupted while paying: the scheduler finishes it.
+      console.error(`[results] payout after approval failed for round ${roundId}:`, error instanceof Error ? error.message : error);
+      errors.push({ roundId, error: g.e.rounds.payInterrupted });
+    }
+  }
+  refresh();
+  const { t } = await serverI18n();
+  const a = t.admin.ops.results.approval;
+  return {
+    ok: true,
+    message: errors.length ? fmt(a.approvedFailed, { n: approved, failed: errors.length }) : fmt(a.approved, { n: approved }),
+    data: { approved, errors },
+  };
+}
+
+/** Take back a result recorded from the API before its payout was approved; the round is typed again. */
+export async function withdrawHeldResultAction(roundId: number): Promise<ActionResult> {
+  const g = await gate("rounds.result");
+  if ("refusal" in g) return g.refusal;
+  if (!isId(roundId)) return { ok: false, error: g.e.rounds.notFound };
+  const r = await withdrawHeldResult(roundId, g.viewer.id, Date.now(), g.ip);
+  if (!r.ok) return r;
+  const { t } = await serverI18n();
+  return done(t.admin.ops.results.approval.withdrawn);
 }
 
 type BulkItem = { roundId: number; input: ResultInput };
@@ -1413,9 +1457,9 @@ export async function saveLottoLinkAction(lottoId: number, input: unknown): Prom
   return done(api.saved);
 }
 
-const autoPaySchema = z.object({ enabled: z.boolean(), maxBaht: z.number().int().min(0).max(1_000_000_000) });
+const autoPaySchema = z.object({ enabled: z.boolean(), maxBaht: z.number().int().min(0).max(1_000_000_000), approve: z.boolean() });
 
-/** Switch paying from the API on or off, and set the payout above which a person looks first. */
+/** Switch paying from the API on or off, whether its payouts wait for staff, and the ceiling. */
 export async function saveAutoPayAction(input: unknown): Promise<ActionResult> {
   const g = await gate("lottos.manage");
   if ("refusal" in g) return g.refusal;

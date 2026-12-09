@@ -4,6 +4,10 @@ import { invalidate } from "@/server/cache";
 import { q, q1, run } from "@/server/db";
 import { hasTestDb, resetDb } from "@/test/db";
 import { setSetting } from "./settings";
+import { approvePayout, listHeld, withdrawHeldResult } from "./payout-holds";
+import { submitResult } from "./results";
+import { resumeSettlements } from "./rounds";
+import { settlePending } from "./settlement";
 import { changedResulted, fetchedFor, getSyncStatus, heldRounds, publishFetched, saveLink, syncResults, toFetched } from "./lotto-sync";
 
 const STAFF = 1;
@@ -226,10 +230,10 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
   test("pays nothing while auto-pay is paused, and again once it is back on", async () => {
     await link();
     await sync(now);
-    await setSetting("autoPay", { enabled: false, maxBaht: 0 });
+    await setSetting("autoPay", { enabled: false, maxBaht: 0, approve: false });
     expect(await publishFetched(now)).toBe(0);
     expect((await status(round)).status).toBe("scheduled");
-    await setSetting("autoPay", { enabled: true, maxBaht: 0 });
+    await setSetting("autoPay", { enabled: true, maxBaht: 0, approve: false });
     expect(await publishFetched(now)).toBe(1);
   });
 
@@ -241,16 +245,16 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     // "89025" pays top two 25: 950 baht.
     await run("INSERT INTO bill_items (bill_id, round_id, bet_type, number, stake, segments, rate100, potential) VALUES (?, ?, 'top2', '25', 10, '[]', 9500, 95000)", bill, round);
     try {
-      await setSetting("autoPay", { enabled: true, maxBaht: 500 });
+      await setSetting("autoPay", { enabled: true, maxBaht: 500, approve: false });
       expect(await publishFetched(now)).toBe(0);
       expect((await status(round)).status).toBe("scheduled");
       expect(await heldRounds()).toEqual(new Map([[round, 95000]]));
-      await setSetting("autoPay", { enabled: true, maxBaht: 1000 });
+      await setSetting("autoPay", { enabled: true, maxBaht: 1000, approve: false });
       expect(await publishFetched(now)).toBe(1);
       expect((await status(round)).status).toBe("resulted");
       expect(await heldRounds()).toEqual(new Map());
     } finally {
-      await setSetting("autoPay", { enabled: true, maxBaht: 0 });
+      await setSetting("autoPay", { enabled: true, maxBaht: 0, approve: false });
     }
   });
 
@@ -258,5 +262,102 @@ describe.skipIf(!hasTestDb)("fetching results of linked lotteries", () => {
     await link();
     await sync(now);
     expect(await publishFetched(now + 4 * 24 * 60 * 60_000)).toBe(0);
+  });
+  describe("staff approve the payout", () => {
+    const approveMode = () => setSetting("autoPay", { enabled: true, maxBaht: 0, approve: true });
+    const payAtOnce = () => setSetting("autoPay", { enabled: true, maxBaht: 0, approve: false });
+    const billStatus = async (id: number) => (await q1<{ status: string }>("SELECT status FROM bills WHERE id = ?", id))!.status;
+    const settledAt = async (id: number) => (await q1<{ settled_at: number | null }>("SELECT settled_at FROM rounds WHERE id = ?", id))!.settled_at;
+    /** A bill on top two 25, which "89025" pays. */
+    const addBill = async (code: string) => {
+      const user = (await run("INSERT INTO users (password_hash, ref_code, created_at) VALUES ('x', ?, 1)", code)).lastId;
+      const bill = (await run("INSERT INTO bills (code, user_id, round_id, total_stake, created_at) VALUES (?, ?, ?, 1000, 1)", code, user, round)).lastId;
+      await run("INSERT INTO bill_items (bill_id, round_id, bet_type, number, stake, segments, rate100, potential) VALUES (?, ?, 'top2', '25', 10, '[]', 9500, 95000)", bill, round);
+      return bill;
+    };
+    afterEach(payAtOnce);
+
+    test("records the API's result but pays nothing, not even from the scheduler, until approved", async () => {
+      await link();
+      await sync(now);
+      const bill = await addBill("APPR0001");
+      await approveMode();
+      expect(await publishFetched(now)).toBe(1);
+      expect((await status(round)).status).toBe("resulted");
+      await resumeSettlements(now + 60_000);
+      // Settlement itself refuses too, whoever calls it.
+      await settlePending(round, now + 60_000);
+      expect(await billStatus(bill)).toBe("pending");
+      expect(await settledAt(round)).toBeNull();
+      expect(await q1("SELECT id FROM settlement_runs WHERE round_id = ?", round)).toBeFalsy();
+      expect((await listHeld()).map((h) => [h.row.id, h.preview.payout])).toEqual([[round, 95000]]);
+
+      expect(await approvePayout(round, STAFF, now + 120_000)).toEqual({ ok: true });
+      expect(await billStatus(bill)).toBe("won");
+      expect(await settledAt(round)).not.toBeNull();
+      expect(await listHeld()).toEqual([]);
+      // Twice is refused, and pays nothing more.
+      expect(await approvePayout(round, STAFF, now + 180_000)).toMatchObject({ ok: false });
+    });
+
+    test("an answer the API changed cannot be approved; withdrawn, the round is typed by staff and never recorded again", async () => {
+      await link();
+      await sync(now);
+      const bill = await addBill("APPR0002");
+      await approveMode();
+      expect(await publishFetched(now)).toBe(1);
+      await run("UPDATE lotto_api_results SET changed_at = ? WHERE round_id = ?", now, round);
+      expect(await approvePayout(round, STAFF, now)).toMatchObject({ ok: false });
+      expect(await billStatus(bill)).toBe("pending");
+
+      expect(await withdrawHeldResult(round, STAFF, now)).toEqual({ ok: true });
+      expect(await status(round)).toMatchObject({ status: "scheduled", result: null });
+      expect(await q1("SELECT id FROM round_results WHERE round_id = ? AND status = 'confirmed'", round)).toBeFalsy();
+      // Even once the API agrees again, the system leaves this round to staff.
+      await run("UPDATE lotto_api_results SET changed_at = NULL WHERE round_id = ?", round);
+      expect(await publishFetched(now + 60_000)).toBe(0);
+      expect((await status(round)).status).toBe("scheduled");
+
+      // Staff typing the result is the confirmation: paid at once.
+      expect(await submitResult(round, { top3: "025", bottom2: "58" }, STAFF, now + 120_000)).toEqual({ ok: true });
+      expect(await billStatus(bill)).toBe("won");
+    });
+
+    test("keeps comparing a held result with the API, however long it waits", async () => {
+      await link();
+      await sync(now);
+      await approveMode();
+      expect(await publishFetched(now)).toBe(1);
+      calls = [];
+      // Past the 24 hours a paid round is compared for: a held one is still asked about.
+      await sync(now + 25 * 60 * 60_000);
+      expect(calls).toHaveLength(1);
+      answer = { number: "89026", under: "58" };
+      await sync(now + 26 * 60 * 60_000);
+      expect(await approvePayout(round, STAFF, now + 26 * 60 * 60_000)).toMatchObject({ ok: false });
+      // Not reported as a change "after paying": nothing was paid.
+      expect(await changedResulted(now + 26 * 60 * 60_000)).toEqual([]);
+    });
+
+    test("without the payout_holds table, results typed by staff are still paid", async () => {
+      const bill = await addBill("APPR0004");
+      await run("RENAME TABLE payout_holds TO payout_holds_gone");
+      try {
+        expect(await submitResult(round, { top3: "025", bottom2: "58" }, STAFF, now)).toEqual({ ok: true });
+        expect(await billStatus(bill)).toBe("won");
+        expect(await resumeSettlements(now)).toBe(0);
+      } finally {
+        await run("RENAME TABLE payout_holds_gone TO payout_holds");
+      }
+    });
+
+    test("pays at once as before while approval is off", async () => {
+      await link();
+      await sync(now);
+      const bill = await addBill("APPR0003");
+      expect(await publishFetched(now)).toBe(1);
+      expect(await billStatus(bill)).toBe("won");
+      expect(await listHeld()).toEqual([]);
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ApiChanged } from "@/components/admin/api-result-note";
 import { CorrectionPanel } from "@/components/admin/correction-panel";
@@ -103,6 +104,14 @@ async function RoundBody({ params }: Pick<PageProps<"/[lang]/rounds/[roundId]">,
               <>
                 <ResultDigits format={lotto.format} result={round.result} />
                 {data.api?.changed && <ApiChanged api={data.api} className="mt-3 text-sm" />}
+                {data.payoutHeld && (
+                  <p role="status" className="mt-3 text-sm font-medium text-ink">
+                    {t.admin.ops.results.approval.roundNote}{" "}
+                    <Link href="/results" className="text-brand underline">
+                      {t.admin.ops.results.approval.roundLink}
+                    </Link>
+                  </p>
+                )}
                 {round.resultedAt && <p className="mt-3 text-xs text-ink-3">{fmt(rd.resultedAt, { time: formatDateTime(round.resultedAt, lang) })}</p>}
               </>
             ) : round.phase === "closed" ? (

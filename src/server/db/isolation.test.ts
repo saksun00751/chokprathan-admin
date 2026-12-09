@@ -36,6 +36,7 @@ const ADMIN_OWNED = [
   "line_session",
   "line_contacts",
   "line_messages",
+  "payout_holds",
 ];
 
 describe.skipIf(!memberUrl || !adminUrl)("database user isolation", () => {

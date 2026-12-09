@@ -1,6 +1,7 @@
 import "server-only";
 // Authorization lives here, next to the data: Next renders layouts and pages in parallel,
 // so the admin layout gate alone does not stop a page from reading admin data.
+import { orWithoutHolds, payoutHeld } from "@/server/services/payout-hold-check";
 import { io } from "next/cache";
 import { SELF_DRAWN_SQL } from "@/domain/auto-result";
 import { maskAccount, maskPhone } from "@/domain/banks";
@@ -38,6 +39,7 @@ import { bankMoves, listBankAccounts, payoutAccounts } from "@/server/services/b
 import { getEmployee, loginUrl, needsTotpSetup, requireEmployee } from "@/server/session";
 import { redirect } from "next/navigation";
 import { lottoApiConfigured } from "@/server/lotto-api";
+import { listHeld } from "@/server/services/payout-holds";
 import { LATE_AFTER_MS, needsSql, type Needs } from "@/server/services/result-queue";
 import { apiReady, changedResulted, heldRounds, fetchedFor, getSyncStatus, latestFetched, listLinks, toFetched } from "@/server/services/lotto-sync";
 
@@ -146,6 +148,46 @@ export async function getAwaitingResults() {
     ? await Promise.all([fetchedFor(rows.map((r) => r.id)), getSyncStatus(), changedResulted(now), heldRounds(), getSetting("autoPay")])
     : [[], null, [], new Map<number, number>(), null];
   const byRound = new Map(fetched.map((f) => [f.round_id, toFetched(f)]));
+  // Results recorded from the API whose payout waits for staff, and rounds whose API result staff withdrew.
+  const [heldList, withdrawn] = configured
+    ? await Promise.all([
+        orWithoutHolds(() => listHeld(), async () => []),
+        rows.length
+          ? orWithoutHolds(
+              async () =>
+                new Set(
+                  (await q<{ round_id: number }>(`SELECT round_id FROM payout_holds WHERE withdrawn_at IS NOT NULL AND round_id IN (${rows.map(() => "?").join(",")})`, ...rows.map((r) => r.id))).map(
+                    (w) => w.round_id,
+                  ),
+                ),
+              async () => new Set<number>(),
+            )
+          : new Set<number>(),
+      ])
+    : [[], new Set<number>()];
+  const heldApi = new Map((heldList.length ? await fetchedFor(heldList.map((h) => h.row.id)) : []).map((f) => [f.round_id, toFetched(f)]));
+  const approvals = heldList.flatMap((h) => {
+    const r = toRound(h.row);
+    const lotto = byId.get(r.lottoId);
+    if (!lotto) return [];
+    return [
+      {
+        id: r.id,
+        lotto: lottoName(lotto, lang, t),
+        shortName: lottoShort(lotto, lang, t),
+        flag: lotto.flag,
+        format: lotto.format as ResultFormat,
+        label: roundName(r, lang, t),
+        result: h.result,
+        heldAt: h.heldAt,
+        bills: h.preview.bills,
+        winners: h.preview.winners,
+        /** satang */
+        payout: h.preview.payout,
+        api: heldApi.get(r.id) ?? null,
+      },
+    ];
+  });
   const changedRounds = await Promise.all(
     changed.map(async (c) => {
       const round = await getRound(c.round_id);
@@ -176,12 +218,16 @@ export async function getAwaitingResults() {
       needs: row.needs,
       /** satang this round would pay, when the system left it for being above the ceiling */
       held: held.get(r.id) ?? null,
+      /** staff withdrew the API's result before approving its payout: typed by hand now */
+      withdrawn: withdrawn.has(r.id),
     };
   };
   return {
     serverNow: now,
     groups,
     rounds: rows.flatMap((row) => view(row) ?? []),
+    /** results recorded from the API, waiting for staff to approve their payout */
+    approvals,
     /** null while the result API is not configured */
     sync: configured ? { lastOk: status?.last_ok_at ?? null, lastError: status?.last_error ?? null, changed: changedRounds.flatMap((c) => c ?? []) } : null,
     /** null while the result API is not configured */
@@ -219,6 +265,8 @@ export async function getAdminRound(roundId: number) {
     // Only a draw that is resulted and fully paid can be changed.
     canCorrect: canCorrect && round.status === "resulted" && round.settledAt !== null && lastRun?.status === "done",
     mismatch: lastRun?.status === "mismatch",
+    /** Recorded from the API, its payout waiting for staff on the results page. */
+    payoutHeld: round.status === "resulted" && round.settledAt === null && (await payoutHeld(roundId)),
     canCancel: can(viewer, "rounds.cancel"),
     canLimit: can(viewer, "risk.manage"),
     round: {

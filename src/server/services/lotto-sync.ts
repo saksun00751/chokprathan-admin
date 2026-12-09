@@ -1,4 +1,6 @@
 import "server-only";
+import { orWithoutHolds } from "./payout-hold-check";
+import { payoutHeldSql } from "@/domain/payout-hold";
 import { autoInput, comparedRows, latestOf, mayLink, pickStores, wantedDate, type Kept, type Waiting } from "@/domain/lotto-api";
 import { q, q1, run, withLock } from "@/server/db";
 import type { ResultFormat } from "@/core/rules/types";
@@ -35,10 +37,13 @@ export const RECHECK_MS = 24 * 60 * 60_000;
 export const RECHECK_SLOW_GAP_MS = 15 * 60_000;
 const SLOW_AT = "lotto_recheck_slow_at";
 
-/** False until the migration and grants of the result API are in place. */
+/**
+ * False until the migration and grants of the result API are in place, payout_holds (admin migration
+ * 10) included: without it nothing can wait for approval, so every round is typed by hand.
+ */
 export const apiReady = () =>
   optional(async () => {
-    for (const table of ["lotto_api_links", "lotto_api_results", "lotto_api_sync"]) await q(`SELECT 1 FROM ${table} LIMIT 1`);
+    for (const table of ["lotto_api_links", "lotto_api_results", "lotto_api_sync", "payout_holds"]) await q(`SELECT 1 FROM ${table} LIMIT 1`);
     return true;
   }, false);
 
@@ -75,13 +80,17 @@ export async function syncResults(now: number, opts: { force?: boolean; fetcher?
   if (!opts.force) {
     const slowAt = Number((await q1<{ value: string }>("SELECT `value` FROM system_status WHERE name = ?", SLOW_AT))?.value ?? 0);
     const slowDue = now - slowAt >= RECHECK_SLOW_GAP_MS;
-    const paid = await optional(() => q<{ api_date: string; fast: number }>(
-      `SELECT f.api_date, MAX(r.resulted_at > ?) AS fast FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
-       WHERE r.status = 'resulted' AND r.resulted_by IS NULL AND r.resulted_at > ? AND f.changed_at IS NULL
-       GROUP BY f.api_date`,
-      now - RECHECK_FAST_MS,
-      now - RECHECK_MS,
-    ), []);
+    // A result still waiting for its payout to be approved is compared every time, however old: a
+    // change caught before paying is the point of waiting.
+    const recheck = (held: string) =>
+      q<{ api_date: string; fast: number }>(
+        `SELECT f.api_date, MAX(r.resulted_at > ? OR ${held}) AS fast FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
+         WHERE r.status = 'resulted' AND r.resulted_by IS NULL AND (r.resulted_at > ? OR ${held}) AND f.changed_at IS NULL
+         GROUP BY f.api_date`,
+        now - RECHECK_FAST_MS,
+        now - RECHECK_MS,
+      );
+    const paid = await optional(() => orWithoutHolds(() => recheck(payoutHeldSql("r")), () => recheck("FALSE")), []);
     for (const s of paid)
       if (Number(s.fast) === 1) dates.add(s.api_date);
       else if (slowDue) {
@@ -150,6 +159,8 @@ type Ready = { round_id: number; slug: string; format: ResultFormat; number: str
  * Pay closed rounds from what the API answered, as soon as it answers. Only an answer the API still
  * gives counts (one it has changed waits for staff), only through a link that is on, and only for
  * rounds drawn within the fetch window, so switching this on never pays old rounds in one go.
+ * In approve mode the result is recorded the same way but its payout waits for staff; a round whose
+ * API result staff withdrew is never recorded again.
  */
 export async function publishFetched(now: number, limit = 100): Promise<number> {
   if (!lottoApiConfigured()) return 0;
@@ -168,6 +179,7 @@ export async function publishFetched(now: number, limit = 100): Promise<number> 
      WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND r.draw_at > ?
        AND f.canceled = 0 AND f.changed_at IS NULL AND l.format IN ('standard','thai_gov','laos4')
        AND NOT EXISTS (SELECT 1 FROM bill_items i WHERE i.round_id = r.id AND i.status = 'pending' AND i.bet_type IN ('front3','bottom3'))
+       AND NOT EXISTS (SELECT 1 FROM payout_holds h WHERE h.round_id = r.id)
      ORDER BY r.draw_at LIMIT ?`,
     now,
     now - GIVE_UP_MS,
@@ -180,7 +192,8 @@ export async function publishFetched(now: number, limit = 100): Promise<number> 
     if (!input) continue;
     try {
       // Above the ceiling a person looks first. The round is closed, so what it would pay cannot change.
-      if (auto.maxBaht > 0) {
+      // With approval on every payout is looked at anyway.
+      if (!auto.approve && auto.maxBaht > 0) {
         const preview = await previewResult(r.round_id, input, now);
         if (!preview.ok) continue;
         if (preview.preview.payout > auto.maxBaht * 100) {
@@ -188,7 +201,7 @@ export async function publishFetched(now: number, limit = 100): Promise<number> 
           continue;
         }
       }
-      const outcome = await submitApiResult(r.round_id, input, r.slug, now);
+      const outcome = await submitApiResult(r.round_id, input, r.slug, now, auto.approve);
       if (outcome.ok) paid++;
       else console.error(`[lotto results] round ${r.round_id} not paid from the API: ${outcome.error}`);
     } catch (error) {
@@ -267,16 +280,18 @@ export async function fetchedFor(roundIds: number[]): Promise<FetchedRow[]> {
   );
 }
 
-/** Paid rounds whose result the API has changed in the last few days. */
-export const changedResulted = (now: number) =>
-  optional(
-    () =>
-      q<{ round_id: number }>(
-        `SELECT f.round_id FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
-         WHERE r.status = 'resulted' AND f.changed_at > ? ORDER BY f.changed_at DESC LIMIT 20`,
-        now - GIVE_UP_MS,
-      ),
-    [],
-  );
+/**
+ * Paid rounds whose result the API has changed in the last few days. A result still waiting for its
+ * payout to be approved is left out: nothing was paid, and the approvals list shows the change.
+ */
+export const changedResulted = (now: number) => {
+  const changed = (held: string) =>
+    q<{ round_id: number }>(
+      `SELECT f.round_id FROM lotto_api_results f JOIN rounds r ON r.id = f.round_id
+       WHERE r.status = 'resulted' AND f.changed_at > ?${held} ORDER BY f.changed_at DESC LIMIT 20`,
+      now - GIVE_UP_MS,
+    );
+  return optional(() => orWithoutHolds(() => changed(` AND NOT ${payoutHeldSql("r")}`), () => changed("")), []);
+};
 
 export const toFetched = (f: FetchedRow): Fetched => ({ number: f.number, under: f.under_digits, canceled: f.canceled === 1, fetchedAt: f.fetched_at, changed: f.changed_at !== null, latest: f.changed_at === null ? null : latestOf(f.latest_raw) });

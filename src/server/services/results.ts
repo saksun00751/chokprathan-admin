@@ -67,7 +67,7 @@ async function prepare(roundId: number, input: ResultInput) {
 }
 
 /** What paying this result would do to the round's pending bills. */
-async function previewPayout(roundId: number, result: RoundResult): Promise<PayoutPreview> {
+export async function previewPayout(roundId: number, result: RoundResult): Promise<PayoutPreview> {
   const bills = (await q1<{ n: number }>("SELECT COUNT(*) AS n FROM bills WHERE round_id = ? AND status = 'pending'", roundId))!.n;
   const numbers = await q<{ bet_type: BetTypeCode; number: string; payout: number | string }>(
     "SELECT bet_type, number, SUM(potential) AS payout FROM bill_items WHERE round_id = ? AND status = 'pending' GROUP BY bet_type, number",
@@ -94,12 +94,14 @@ export async function previewResult(roundId: number, input: ResultInput, now = D
 export const submitResult = (roundId: number, input: ResultInput, actorId: number, now = Date.now()) => recordResult(roundId, input, actorId, null, now);
 
 /**
- * The result API's answer, paid by the system with nobody in between. The same checks as staff: a round
- * that already has a result, or is cancelled or still open, is refused.
+ * The result API's answer, recorded by the system with nobody in between. The same checks as staff: a
+ * round that already has a result, or is cancelled or still open, is refused. With `hold` the result is
+ * shown at once but nothing is paid until staff approve the payout (`services/payout-holds`).
  */
-export const submitApiResult = (roundId: number, input: ResultInput, slug: string, now = Date.now()) => recordResult(roundId, input, null, slug, now);
+export const submitApiResult = (roundId: number, input: ResultInput, slug: string, now = Date.now(), hold = false) =>
+  recordResult(roundId, input, null, slug, now, hold);
 
-async function recordResult(roundId: number, input: ResultInput, actorId: number | null, apiSlug: string | null, now: number): Promise<{ ok: true } | Refusal> {
+async function recordResult(roundId: number, input: ResultInput, actorId: number | null, apiSlug: string | null, now: number, hold = false): Promise<{ ok: true } | Refusal> {
   const p = await prepare(roundId, input);
   if (!p.ok) return p.refusal;
   const outcome = await tx(async (): Promise<{ ok: true } | Refusal> => {
@@ -122,12 +124,21 @@ async function recordResult(roundId: number, input: ResultInput, actorId: number
       now,
     );
     await run("UPDATE rounds SET status = 'resulted', result = ?, resulted_at = ?, resulted_by = ? WHERE id = ?", json.str(p.result), now, actorId, roundId);
+    // Staff typing a result is itself the confirmation: only the API's answer can wait for one.
+    if (hold && apiSlug !== null)
+      await run(
+        `INSERT INTO payout_holds (round_id, held_at) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE held_at = VALUES(held_at), approved_by = NULL, approved_at = NULL, withdrawn_by = NULL, withdrawn_at = NULL`,
+        roundId,
+        now,
+      );
     if (apiSlug === null) await audit(actorId, "round.result", `round:${roundId}`, p.result, now);
-    else await audit(null, "round.result.api", `round:${roundId}`, { result: p.result, slug: apiSlug }, now);
+    else await audit(null, "round.result.api", `round:${roundId}`, { result: p.result, slug: apiSlug, ...(hold ? { held: true } : {}) }, now);
     return { ok: true };
   });
   if (!outcome.ok) return outcome;
   invalidateRoundViews(roundId);
-  await payRound(roundId, now);
+  // Held: settlement would refuse anyway, so leave it to the approval.
+  if (!(hold && apiSlug !== null)) await payRound(roundId, now);
   return outcome;
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { payoutHeld } from "./payout-hold-check";
 import { collectDebt } from "@/core/wallet/debt";
 import { maskPhone } from "@/domain/banks";
 import { entitled as entitledFor } from "@/domain/entitlement";
@@ -59,6 +60,8 @@ function openRun(roundId: number, kind: "result" | "cancel", current: RewardSett
     );
     // A corrected round is paid by the correction, never by this.
     if (last && (last.kind === "correction" || last.kind === "void")) return null;
+    // A result recorded from the API waits here until staff approve its payout (or withdraw it).
+    if (kind === "result" && (await payoutHeld(roundId))) return null;
     if (last?.status === "mismatch") return null;
     // Reuse the run being worked on, or the one that settled the round. A round a schedule change
     // cancelled and brought back is neither: it gets a new run at today's rates.

@@ -1,4 +1,6 @@
 import "server-only";
+import { orWithoutHolds, payoutHeld } from "./payout-hold-check";
+import { payoutHeldSql } from "@/domain/payout-hold";
 import { randomInt } from "node:crypto";
 import { CHANCE_TOTAL, affordableSlot, guessPayout, isGuessNumber, pickPrize } from "@/domain/activities";
 import type { RoundResult } from "@/core/rules/types";
@@ -143,6 +145,8 @@ export async function settleGuesses(roundId: number, now = Date.now()): Promise<
   return tolerateMissingTable(async () => {
     const round = await q1<{ status: string; result: string | null }>("SELECT status, result FROM rounds WHERE id = ?", roundId);
     if (!round || (round.status !== "resulted" && round.status !== "cancelled")) return 0;
+    // A result waiting for staff to approve its payout may still be withdrawn: guesses wait with the bills.
+    if (round.status === "resulted" && (await payoutHeld(roundId))) return 0;
     const { guess } = await getSetting("activities");
     return tx(async () => {
       const pending = await q<{ id: number; user_id: number; number: string; cost: number; promised: number }>(
@@ -174,11 +178,14 @@ export async function settleGuesses(roundId: number, now = Date.now()): Promise<
 /** For the scheduler: settle guesses left pending on rounds that already have a result or were cancelled. */
 export async function settlePendingGuesses(now = Date.now()): Promise<number> {
   const rounds = await tolerateMissingTable(
-    () =>
-      q<{ round_id: number }>(
-        `SELECT DISTINCT g.round_id FROM point_guesses g JOIN rounds r ON r.id = g.round_id
-         WHERE g.status = 'pending' AND r.status IN ('resulted','cancelled') LIMIT 20`,
-      ),
+    () => {
+      const due = (held: string) =>
+        q<{ round_id: number }>(
+          `SELECT DISTINCT g.round_id FROM point_guesses g JOIN rounds r ON r.id = g.round_id
+           WHERE g.status = 'pending' AND r.status IN ('resulted','cancelled')${held} LIMIT 20`,
+        );
+      return orWithoutHolds(() => due(` AND NOT ${payoutHeldSql("r")}`), () => due(""));
+    },
     [],
   );
   let n = 0;

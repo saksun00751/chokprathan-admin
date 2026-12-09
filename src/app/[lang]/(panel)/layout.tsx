@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { payoutHeldSql } from "@/domain/payout-hold";
 import Link from "next/link";
 import { ExternalLink, Megaphone } from "lucide-react";
 import { io } from "next/cache";
@@ -56,8 +57,10 @@ async function navState(): Promise<NavState | null> {
   // The results badge: closed rounds a person must act on, by the same rule as the page (the API's own
   // rounds are left out while it may still answer). 'pending_confirm' is left by the old two-person check.
   const needs = wantResults ? await needsSql(Date.now()) : null;
+  // Results recorded from the API whose payout waits for staff approval are work on the same page.
+  const toApprove = needs?.holds ? ` + (SELECT COUNT(*) FROM rounds r WHERE r.status = 'resulted' AND ${payoutHeldSql("r")})` : "";
   const toType = needs
-    ? `(SELECT COUNT(*) FROM rounds r JOIN lottos l ON l.id = r.lotto_id WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND NOT ${SELF_DRAWN_SQL} AND ${needs.sql} <> 'waiting')`
+    ? `(SELECT COUNT(*) FROM rounds r JOIN lottos l ON l.id = r.lotto_id WHERE r.status IN ('scheduled','pending_confirm') AND r.closes_at <= ? AND NOT ${SELF_DRAWN_SQL} AND ${needs.sql} <> 'waiting')${toApprove}`
     : "0";
   const counts =
     wantFinance || wantResults

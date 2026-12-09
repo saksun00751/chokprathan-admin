@@ -20,7 +20,7 @@ import { matchesLotto } from "@/domain/new-lotto";
 import { cn } from "@/lib/cn";
 import { previewResultsBulkAction, submitResultsBulkAction } from "@/server/actions/admin";
 
-type Row = { id: number; lotto: string; shortName: string; thaiName: string; slug: string; group: string; flag: string | null; format: ResultFormat; label: string; closesAt: number; late: boolean; bills: number; api: Fetched | null; needs: "check" | "type"; held: number | null };
+type Row = { id: number; lotto: string; shortName: string; thaiName: string; slug: string; group: string; flag: string | null; format: ResultFormat; label: string; closesAt: number; late: boolean; bills: number; api: Fetched | null; needs: "check" | "type"; held: number | null; withdrawn: boolean };
 const cell =
   "tnum h-10 w-full min-w-0 rounded-control border border-line-strong bg-surface px-2 text-center text-base font-semibold tracking-[0.15em] focus-visible:border-brand";
 
@@ -110,7 +110,9 @@ export function BulkResults({ rows, groups }: { rows: Row[]; groups: LottoGroupI
             </div>
           )}
         </div>
-        {r.held !== null ? (
+        {r.withdrawn ? (
+          <p className="mt-2 text-sm font-medium text-danger">{br.queue.withdrawn}</p>
+        ) : r.held !== null ? (
           <p className="mt-2 text-sm font-medium text-danger">{fmt(br.queue.held, { payout: formatBaht(r.held, { decimals: "auto" }) })}</p>
         ) : (
           r.needs === "check" && !r.api?.changed && !r.api?.canceled && <p className="mt-2 text-sm font-medium text-danger">{br.queue.threes}</p>

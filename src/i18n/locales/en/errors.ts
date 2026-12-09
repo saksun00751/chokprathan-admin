@@ -184,6 +184,8 @@ export const errors: typeof th = {
     threesPending: "This round has pending front-three or bottom-three bets, which the result no longer decides. Cancel the round to refund them, or contact the system administrator",
     closeNotOpen: "Only a draw that is open can be closed",
     notCorrectable: "Only a draw that has a result and is fully paid can be corrected",
+    notHeld: "This draw is no longer waiting for payout approval. Someone may have approved or withdrawn it; reload the page.",
+    heldApiChanged: "The API changed or cancelled this result after it was recorded. Withdraw it and type the correct result.",
     tooOld: "This draw was paid before correction records existed and cannot be corrected",
     correctionChanged: "This draw's result has changed. Reload the page and check again.",
     sameResult: "The new result is the same as the current one",

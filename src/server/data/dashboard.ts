@@ -1,4 +1,6 @@
 import "server-only";
+import { orWithoutHolds } from "@/server/services/payout-hold-check";
+import { payoutHeldSql } from "@/domain/payout-hold";
 import { io } from "next/cache";
 import { SELF_DRAWN_SQL } from "@/domain/auto-result";
 import { maskPhone } from "@/domain/banks";
@@ -157,7 +159,11 @@ async function health(now: number, t: Dict): Promise<HealthCheck[]> {
   const [mongo, sched, unsettled, overdue] = await Promise.all([
     mongoPing(),
     q1<{ value: string; updated_at: number }>("SELECT `value`, updated_at FROM system_status WHERE name = 'scheduler'"),
-    q1<{ n: number }>("SELECT COUNT(*) AS n FROM rounds WHERE status IN ('resulted','cancelled') AND settled_at IS NULL"),
+    // A payout waiting for staff approval is not stuck.
+    orWithoutHolds(
+      () => q1<{ n: number }>(`SELECT COUNT(*) AS n FROM rounds r WHERE r.status IN ('resulted','cancelled') AND r.settled_at IS NULL AND NOT ${payoutHeldSql("r")}`),
+      () => q1<{ n: number }>("SELECT COUNT(*) AS n FROM rounds WHERE status IN ('resulted','cancelled') AND settled_at IS NULL"),
+    ),
     q1<{ n: number }>(
       `SELECT COUNT(*) AS n FROM rounds r JOIN lottos l ON l.id = r.lotto_id
        WHERE r.status = 'scheduled' AND ${SELF_DRAWN_SQL} AND r.draw_at < ?`,

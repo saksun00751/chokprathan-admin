@@ -1,6 +1,6 @@
 /** Alerts about automatic results sent to LINE: what is new since the last send, and the message. */
 
-export type AlertKind = "changed" | "canceled" | "held" | "fetchDown";
+export type AlertKind = "changed" | "canceled" | "held" | "awaiting" | "fetchDown";
 
 export interface Alert {
   /** Sent once per key: "changed:12", "fetchDown:<last ok time>". */
@@ -22,7 +22,7 @@ export const FETCH_DOWN_AFTER_MS = 15 * 60_000;
 /** LINE refuses a text message over 5,000 characters. */
 export const MAX_TEXT = 5000;
 
-const ORDER: AlertKind[] = ["changed", "canceled", "held", "fetchDown"];
+const ORDER: AlertKind[] = ["changed", "canceled", "held", "awaiting", "fetchDown"];
 
 export function unsent(alerts: readonly Alert[], sent: Sent): Alert[] {
   const seen = new Set<string>();
