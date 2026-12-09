@@ -50,6 +50,7 @@ export const RELEASES: readonly Release[] = [
       { key: "billDrawTime", area: "admin", kind: "changed", link: { href: "/bills", need: "members.view" } },
       { key: "apiWaitingOpen", area: "admin", kind: "changed", link: { href: "/results", need: "rounds.result" } },
       { key: "roundsNewestFirst", area: "admin", kind: "changed", link: { href: "/rounds", need: "rounds.view" } },
+      { key: "roundsEnteredBy", area: "admin", kind: "added", link: { href: "/rounds", need: "rounds.view" } },
       { key: "payoutNoWinners", area: "admin", kind: "changed", link: { href: "/payout-approvals", need: "rounds.result" } },
       { key: "weeklyCashbackReport", area: "admin", kind: "added", link: { href: "/reports", need: "reports.view" } },
       { key: "weeklyCashback", area: "admin", kind: "changed" },
