@@ -202,10 +202,28 @@ export const MIGRATIONS: Migration[] = [
       ) ${T}`,
     ],
   },
+  {
+    // What each member was paid back for the net loss of a week; the key makes paying idempotent.
+    version: 11,
+    name: "weekly cashback",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS cashback_weekly (
+        user_id INT NOT NULL,
+        week_key CHAR(10) NOT NULL,
+        net_loss BIGINT NOT NULL,
+        bp INT NOT NULL,
+        amount BIGINT NOT NULL,
+        created_at BIGINT NOT NULL,
+        PRIMARY KEY (user_id, week_key),
+        KEY cashback_weekly_week (week_key)
+      ) ${T}`,
+    ],
+  },
 ];
 
 /** Every table this app creates, children first (tests truncate and drop in this order). */
 export const APP_TABLES = [
+  "cashback_weekly",
   "payout_holds",
   "line_messages",
   "line_contacts",

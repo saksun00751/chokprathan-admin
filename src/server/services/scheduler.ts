@@ -1,4 +1,5 @@
 import "server-only";
+import { payWeeklyCashback } from "./weekly-cashback";
 import { hostname } from "node:os";
 import { outsideTx, run, withLock } from "@/server/db";
 import { pruneEmployeeSessions } from "./employee-auth";
@@ -72,6 +73,7 @@ export async function tick(now = Date.now()) {
       await job("api results", () => publishFetched(now));
       await job("settlement", () => resumeSettlements(now));
       await job("guess settlement", () => settlePendingGuesses(now));
+      await job("weekly cashback", () => payWeeklyCashback(now));
       await job("deposit expiry", () => expireDeposits(now));
       if (now - state.lastPrune > PRUNE_EVERY) {
         await job("pruning", async () => {

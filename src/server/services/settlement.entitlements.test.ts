@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import { legacyRun } from "@/test/legacy-run";
 import { json, q, q1, run } from "@/server/db";
 import { hasTestDb, resetDb } from "@/test/db";
 import { settlePending } from "./settlement";
@@ -33,7 +34,8 @@ describe.skipIf(!hasTestDb)("what each paid bill entitled whom to", () => {
   const bills = () =>
     q("SELECT code, cashback_paid, aff1_user, aff1_paid, aff2_user, aff2_paid FROM bills WHERE round_id = ? ORDER BY code", round);
 
-  test("is recorded on the bill for a loser and a winner", async () => {
+  test("is recorded on the bill for a loser and a winner (a run from before cashback went weekly)", async () => {
+    await legacyRun(round);
     await settlePending(round, 10);
     expect(await bills()).toEqual([
       { code: "CPLOSE", cashback_paid: 1000, aff1_user: up1, aff1_paid: 100, aff2_user: up2, aff2_paid: 50 },
@@ -41,10 +43,15 @@ describe.skipIf(!hasTestDb)("what each paid bill entitled whom to", () => {
     ]);
   });
 
-  test("keeps the reward rates the run paid with", async () => {
+  test("keeps the reward rates the run paid with, and pays no cashback per bill any more", async () => {
     await settlePending(round, 10);
     const row = await q1<{ rewards: string }>("SELECT rewards FROM settlement_runs WHERE round_id = ?", round);
-    expect(JSON.parse(row!.rewards)).toEqual({ cashbackBp: 1000, aff1Bp: 100, aff2Bp: 50 });
+    expect(JSON.parse(row!.rewards)).toEqual({ cashbackBp: 0, aff1Bp: 100, aff2Bp: 50 });
+    expect(await bills()).toEqual([
+      { code: "CPLOSE", cashback_paid: 0, aff1_user: up1, aff1_paid: 100, aff2_user: up2, aff2_paid: 50 },
+      { code: "CPWIN", cashback_paid: 0, aff1_user: up1, aff1_paid: 100, aff2_user: up2, aff2_paid: 50 },
+    ]);
+    expect(await q1("SELECT cashback_balance FROM users WHERE id = ?", (await q1<{ user_id: number }>("SELECT user_id FROM bills WHERE code = 'CPLOSE'"))!.user_id)).toEqual({ cashback_balance: 0 });
   });
 
   test("is zero for a refunded bill", async () => {

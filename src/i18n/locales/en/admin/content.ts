@@ -447,10 +447,10 @@ export const content: typeof th = {
     account: "Receiving account number",
     accountName: "Receiving account name",
     rewards: "Cashback & referrals",
-    cashback: "Cashback (%)",
+    cashback: "Weekly net-loss cashback (%)",
     aff1: "Referral level 1 (%)",
     aff2: "Referral level 2 (%)",
-    example: "Example: ฿1,000 staked and lost returns ฿{amount}",
+    example: "Example: a net loss of ฿1,000 for the week returns ฿{amount}",
     save: "Save settings",
   },
 };

@@ -30,7 +30,10 @@ export async function settlePending(roundId: number, now = Date.now()): Promise<
   if (round.status !== "resulted" && round.status !== "cancelled") throw new Error(`round ${roundId} has no result`);
   const result = round.status === "resulted" ? json.parse<RoundResult | null>(round.result, null) : null;
   if (round.status === "resulted" && !result) throw new Error(`round ${roundId} has no result`);
-  const { rewards: current } = await getSettings();
+  const { rewards: configured } = await getSettings();
+  // Cashback is paid weekly on the net loss (services/weekly-cashback), so a new run pays none per bill.
+  // The run keeps this, which is how the weekly job and a later correction tell such bills apart.
+  const current = { ...configured, cashbackBp: 0 };
 
   let bills = 0;
   let items = 0;

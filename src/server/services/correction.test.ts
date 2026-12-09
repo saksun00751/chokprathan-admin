@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { legacyRun } from "@/test/legacy-run";
 import th from "@/i18n/locales/th";
 import { invalidate } from "@/server/cache";
 import { json, q, q1, run } from "@/server/db";
@@ -36,6 +37,8 @@ describe.skipIf(!hasTestDb)("correcting a paid result", () => {
   const owed = async (id: number) => Number((await q1<{ n: string | null }>("SELECT SUM(outstanding) AS n FROM member_debts WHERE user_id = ?", id))!.n ?? 0);
   const pay = async () => {
     await run("UPDATE rounds SET status = 'resulted', result = ?, resulted_at = 5 WHERE id = ?", json.str(WIN), round);
+    // Paid under a run from before cashback went weekly: its corrections still adjust cashback per bill.
+    await legacyRun(round);
     await settlePending(round, 6);
   };
   const changeTo = (to: typeof WIN | "void"): Change => (to === "void" ? { kind: "cancel" } : { kind: "correction", input: to });
