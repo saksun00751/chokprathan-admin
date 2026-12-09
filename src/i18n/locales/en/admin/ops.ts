@@ -189,6 +189,7 @@ export const ops: typeof th = {
       memberNoThrees: "Front-three and bottom-three bets on the government lottery are no longer taken",
       recheckDay: "Rounds the system paid are compared with the API for 24 hours (every minute for the first 3, then every 15 minutes). A correction is flagged and sent to LINE",
       payoutApproval: "New payout approvals page and mode: record results from the API and let staff approve the payout. Members see the result at once; winnings are paid when approved, and a wrong result can be withdrawn before any money moves. Turn it on under Result API links",
+      payoutNoWinners: "A round nobody wins no longer waits on the payout approvals page: its bills are closed automatically, and older empty ones are cleared",
       weeklyCashback: "Cashback changed from per bill to a share of each member's net loss for the week (Monday to Sunday): after a week in which a member lost overall, the set % is paid into their cashback wallet. A week without a net loss pays nothing.",
       weeklyCashbackReport: "Added a Weekly cashback report showing each member's net loss, rate, and cashback for each week.",
       lineAlerts: "LINE alerts when the API changes a paid answer, cancels a draw, a round is above the ceiling, or fetching fails, through a LINE Official Account",
